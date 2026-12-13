@@ -1,0 +1,173 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { supportLinks } from '../data/support-links.mjs';
+
+const { monthly, once } = supportLinks(
+  import.meta.env.PUBLIC_PATREON_URL ?? 'https://www.patreon.com/17299624/join',
+  import.meta.env.PUBLIC_ONE_TIME_SUPPORT_URL ?? 'https://qilivo-shop.fourthwall.com/pages/support-qilivo',
+);
+const preview = import.meta.env.DEV && !monthly && !once;
+const showPayments = monthly || once || preview;
+const oneTimeLabel = once && /(^|\.)fourthwall\.com$/i.test(new URL(once).hostname)
+  ? 'Give once on Fourthwall'
+  : 'Give once';
+let description = 'Help keep Qilivo free and open source. Share a tool with someone who needs it or explore the code.';
+if (monthly && once) {
+  description = 'Help keep Qilivo free and open source. Make a one-time contribution, become a monthly supporter or share a tool with someone who needs it.';
+} else if (monthly || once) {
+  description = 'Support free, open-source tools. Help cover hosting, translation reviews and browser testing, or share Qilivo with a friend.';
+}
+---
+<Base title="Support Qilivo – Keep Free Tools Available to Everyone" description={description}>
+  <div class="wrap support-page">
+    <a class="back-link" href="/#tools"><Icon name="back" size={16}/> Back to tools</a>
+    <div class="support-intro">
+      <h1>Support Qilivo</h1>
+      <p class="lead">Support helps pay for hosting, translation reviews and testing across browsers.</p>
+      <p>Every tool is free to use. Supporting Qilivo is optional.</p>
+    </div>
+    {showPayments && (
+      <div class="support-payments">
+        <div class="support-columns">
+          {(once || preview) && (
+            <section class="support-option">
+              <span class="tool-icon peach"><Icon name="heart" size={25}/></span>
+              <h2>One-time support</h2>
+              <p>Make a single contribution to help cover the cost of running Qilivo.</p>
+              {once
+                ? <a href={once} class="button" rel="external noreferrer" referrerpolicy="no-referrer" data-give-once>
+                    {oneTimeLabel} <Icon name="external" size={17}/>
+                  </a>
+                : <button class="button" type="button" disabled>Give once</button>}
+            </section>
+          )}
+          {(monthly || preview) && (
+            <section class="support-option">
+              <span class="tool-icon lilac"><Icon name="calendar" size={25}/></span>
+              <h2>Monthly support</h2>
+              <p>Help fund ongoing maintenance with a monthly membership on Patreon.</p>
+              {monthly
+                ? <a href={monthly} class="button" rel="external noreferrer" referrerpolicy="no-referrer" data-give-monthly>
+                    Support monthly on Patreon <Icon name="external" size={17}/>
+                  </a>
+                : <button class="button" type="button" disabled>Support monthly on Patreon</button>}
+            </section>
+          )}
+        </div>
+        <p class="payment-note hint">{preview
+          ? 'Payment links are disabled in this preview.'
+          : 'Payments open on an external site. Qilivo never sends your files or results with the link.'}</p>
+      </div>
+    )}
+    <div class:list={['support-columns', { 'extra-options': showPayments }]}>
+      <section class="support-option">
+        <span class="tool-icon sage"><Icon name="link" size={25}/></span>
+        <h2>Share Qilivo</h2>
+        <p>Know someone who could use these tools? Send them a link to Qilivo.</p>
+        <div class="share-actions">
+          <a href="/" data-share-home translate="no">{Astro.site?.hostname}</a>
+          <button class="button secondary" data-copy-site type="button" hidden>Copy site link</button>
+          <p role="status" aria-atomic="true" class="share-status"></p>
+        </div>
+      </section>
+      <section class="support-option">
+        <span class="tool-icon blue"><Icon name="code" size={25}/></span>
+        <h2>Explore the code</h2>
+        <p>Review how the tools work, run your own copy or adapt the code for your needs.</p>
+        <a class="button secondary" href="/about/#source">Get the source and setup instructions <Icon name="arrow" size={17}/></a>
+      </section>
+    </div>
+  </div>
+</Base>
+<script>
+  import { message } from '../lib/ui-language.mjs';
+
+  const share = document.querySelector<HTMLAnchorElement>('[data-share-home]')!;
+  const copy = document.querySelector<HTMLButtonElement>('[data-copy-site]')!;
+  const status = document.querySelector<HTMLElement>('.share-status')!;
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!;
+  // Copy only the language homepage, even when this page was opened with a query or fragment.
+  const address = new URL(share.pathname, canonical.href).href;
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      status.textContent = message('Link copied');
+    } catch {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = address;
+      input.readOnly = true;
+      input.setAttribute('aria-label', copy.textContent!.trim());
+      status.replaceChildren(message('Select and copy the link below.'), input);
+      input.focus();
+      input.select();
+    }
+  });
+</script>
+<style>
+  .support-page {
+    max-width: 61rem;
+    padding-block: clamp(1.6rem, 4.5vw, 3.75rem) clamp(3.5rem, 7vw, 6rem);
+  }
+  .support-intro h1 {
+    font-size: clamp(2.5rem, 6vw, 4.8rem);
+    letter-spacing: -.06em;
+    font-weight: 620;
+    text-wrap: balance;
+  }
+  .support-intro .lead { color: var(--ink); max-width: 53ch; text-wrap: pretty; }
+  .support-intro p + p { margin-top: .6rem; color: var(--muted); }
+  .support-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: clamp(1rem, 2vw, 1.5rem);
+    margin-top: clamp(1.65rem, 4vw, 2.75rem);
+  }
+  .support-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+    padding: clamp(1.2rem, 3vw, 2.1rem);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: .85rem;
+  }
+  .support-option h2 {
+    max-width: 100%;
+    margin-block: 1.2rem .4rem;
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    letter-spacing: -.04em;
+    font-weight: 625;
+  }
+  .support-option > p { margin-bottom: 1.45rem; color: var(--muted); max-width: 43ch; }
+  .support-option > .button, .share-actions { margin-top: auto; }
+  .payment-note { margin-top: .8rem; }
+  .support-option button:disabled { cursor: default; color: white; background: #596b5b; border-color: transparent; }
+  .share-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; max-width: 100%; }
+  .share-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+  .share-status:not(:empty) { width: 100%; font-weight: 575; }
+  .share-status input { display: block; width: 100%; min-width: 0; padding: .6rem; margin-top: .4rem; }
+  .extra-options .support-option { padding-inline: .1rem; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+  .extra-options h2 { font-size: 1.45rem; margin-top: 0; }
+  .extra-options .tool-icon { display: none; }
+  @media (max-width: 46rem) {
+    .support-page { padding-block-start: .75rem; }
+    .support-page .back-link { margin-block-end: .4rem; }
+    .support-intro h1 { font-size: clamp(2rem, 9vw, 2.5rem); }
+    .support-intro .lead { margin-top: .5rem; font-size: 1.05rem; }
+    .support-payments .support-columns {
+      margin-top: 1.25rem;
+      grid-template-columns: minmax(0, 1fr);
+      gap: .75rem;
+    }
+    /* Each payment link already names the provider and the frequency. */
+    .support-payments .support-option { padding: 0; border: 0; background: transparent; }
+    .support-payments .tool-icon,
+    .support-payments h2,
+    .support-payments .support-option > p { display: none; }
+    .support-payments .button { width: 100%; padding-inline: .85rem; text-wrap: balance; }
+  }
+</style>

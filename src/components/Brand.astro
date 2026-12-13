@@ -1,0 +1,7 @@
+---
+const {footer=false} = Astro.props;
+---
+<a href="/" class:list={['brand', { 'brand-footer': footer }]} aria-label="Qilivo home">
+  <img src="/brand/qilivo-mark.svg" width="32" height="32" alt="" />
+  <span>Qilivo</span>
+</a>

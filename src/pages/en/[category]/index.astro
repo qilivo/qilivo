@@ -1,0 +1,58 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import ToolBreadcrumbs from '../../../components/ToolBreadcrumbs.astro';
+import {hubs, hubFor} from '../../../data/navigation';
+import {toolUrl, needsLocalHelper} from '../../../data/tools';
+
+export function getStaticPaths() {
+  return hubs.map(hub => ({params: {category: hub.slug}, props: {hub}}));
+}
+interface Props { hub: (typeof hubs)[number] }
+const {hub}: Props = Astro.props;
+const sections = hub.sections.map(section => ({ ...section, id: section.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') }));
+---
+<Base title={hub.name + ' | Qilivo'} description={hub.description}>
+  <article class="wrap tool-page hub-page">
+    <ToolBreadcrumbs current={hub.name} />
+    <h1>{hub.name}</h1>
+    <p class="lead">{hub.description}</p>
+    <p class="hub-guidance">{hub.guidance}</p>
+    {sections.reduce((n, section) => n + section.tools.length, 0) >= 8 &&
+      <nav class="hub-jump" aria-label="On this page">
+        {sections.map(section => <a href={'#' + section.id}>{section.name}</a>)}
+      </nav>
+    }
+    {sections.map(section =>
+      <section class="hub-section" aria-labelledby={section.id}>
+        <h2 id={section.id}>{section.name}</h2>
+        <ul class="hub-tools">
+          {section.tools.map(tool =>
+            <li>
+              <a href={toolUrl(tool)} aria-describedby={needsLocalHelper(tool) ? 'local-' + tool.rank : undefined}>{tool.name}</a>
+              {needsLocalHelper(tool) && <span id={'local-' + tool.rank} class="local-label">Local version only</span>}
+              <p>{tool.description}</p>
+            </li>
+          )}
+        </ul>
+      </section>
+    )}
+    <section class="related" aria-labelledby="neighboring-categories">
+      <h2 id="neighboring-categories">Related categories</h2>
+      <div>{hub.neighbors.map(hubFor).map(neighbor =>
+        <a href={neighbor.url}>{neighbor.name}<Icon name="arrow" size={16} /></a>
+      )}</div>
+    </section>
+  </article>
+</Base>
+<style>
+  .hub-guidance { max-width:70ch; margin-top:.7rem; color:var(--muted); }
+  .hub-jump { display:flex; flex-wrap:wrap; gap:0 1.15rem; margin-top:1rem; }
+  .hub-jump a, .hub-tools a { display:inline-flex; align-items:center; min-height:44px; font-weight:610; }
+  .hub-section { margin-top:clamp(1.75rem,4vw,3rem); }
+  .hub-section h2 { font-size:clamp(1.45rem,3vw,2.05rem); letter-spacing:-.045em; }
+  .hub-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem 2rem; padding:0; margin:1rem 0 0; list-style:none; }
+  .hub-tools li { min-width:0; border-top:1px solid var(--rule); padding:.45rem 0 .3rem; }
+  .hub-tools a { font-size:1.12rem; line-height:1.35; }
+  .hub-tools p { color:var(--muted); }
+</style>

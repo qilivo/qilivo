@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base title="About Qilivo — Privacy and source code" description="How Qilivo’s tools work on your device, and where to download the open-source website code.">
+<div class="wrap reading">
+<a class="back-link" href="/#tools"><Icon name="back" size={16}/> Back to tools</a>
+<h1>About Qilivo</h1>
+<p class="lead">Useful tools. Your data stays yours.</p>
+<section><h2>Free to use</h2><p>All Qilivo tools work without an account or payment.</p></section>
+<section id="privacy"><h2>Where your data goes</h2>
+<p>Most tools process files and text in your browser. Qilivo provides pages, fonts and code. Some tools also download a codec or language model. Our web server sees the pages and resources you request. It uses your IP address to estimate your country and city and generate a temporary code that changes daily. We use the code to estimate daily visitor counts.</p>
+<p>We run Umami on our server to count page views, actions in tools and clicks on support links. We group traffic by source category, such as search. Umami receives no visitor IP addresses, full URLs, files, file names or text you enter. We use no analytics cookies or permanent visitor IDs. We don’t record your screen or track you across websites.</p>
+<h3>Office documents</h3><p><a href="/en/converters/word-to-pdf/">Word to PDF</a>, <a href="/en/converters/excel-to-pdf/">Excel to PDF</a>, and <a href="/en/converters/slides-to-pdf/">PowerPoint to PDF</a> use the Qilivo local preview. Choosing Convert sends the file to LibreOffice on your computer. The helper creates a temporary working folder and requests its removal when the job finishes.</p>
+<h3>Website links</h3><p>The <a href="/en/web-seo/broken-links/">Broken Link Checker</a> contacts the address you enter and checks links on the same site. That site can see the requested paths, query parameters, and your IP address.</p>
+<h3>Saved on your device</h3><p>If you choose to remember your reading position in the <a href="/en/documents/epub-reader/">EPUB Reader</a>, your browser stores a fingerprint of that book, the chapter number, and the scroll position. Reopen the same file and turn the option off to remove its bookmark, or clear the site’s browser data to remove all bookmarks. Files you download remain wherever you save them.</p></section>
+<section id="source"><h2>Open source</h2><p>Qilivo’s own code is available under the MIT license. Its libraries, codecs, and word list have their own licenses. <a href="/third-party-licenses.txt">Read third-party notices</a>.</p>
+<p>Download the source code and follow the setup instructions in the included README file.</p>
+<a class="button secondary" href="/downloads/qilivo-source.tar.gz" download><Icon name="down" size={18}/> Download source (.tar.gz)</a></section>
+<section id="contact-privacy">
+  <h2>Contact form</h2>
+  <p>The contact form sends your email address and message to our mailbox. We use this information to respond to you. The server temporarily limits requests to prevent spam.</p>
+  <a class="button secondary" href="/contact/"><Icon name="mail" size={18}/> Contact Qilivo</a>
+</section>
+</div></Base>

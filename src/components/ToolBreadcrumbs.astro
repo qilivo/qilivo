@@ -1,0 +1,34 @@
+---
+interface Props {
+  current: string;
+  category?: {name: string; url: string};
+}
+const {current, category} = Astro.props;
+const crumbs = [
+  {name:'All tools', path:'/'},
+  ...(category ? [{name:category.name, path:category.url}] : []),
+  {name:current, path:Astro.url.pathname},
+];
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: crumbs.map((crumb, index) => ({
+    '@type': 'ListItem', position: index + 1, name: crumb.name,
+    item: new URL(crumb.path, Astro.site).href,
+  })),
+};
+---
+<script type="application/ld+json" set:html={JSON.stringify(structuredData).replaceAll('<', '\\u003c')}></script>
+<nav class="tool-breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/#tools">All tools</a></li>
+    {category && <li><span aria-hidden="true">/</span><a href={category.url}>{category.name}</a></li>}
+    <li class="sr-only" aria-current="page">{current}</li>
+  </ol>
+</nav>
+<style>
+  .tool-breadcrumbs ol { display:flex; flex-wrap:wrap; gap:0 .55rem; align-items:center; list-style:none; padding:0; margin:0 0 .75rem; }
+  .tool-breadcrumbs li { display:flex; gap:.55rem; align-items:baseline; min-width:0; }
+  .tool-breadcrumbs a { display:inline-flex; align-items:center; min-height:44px; color:var(--muted); }
+  .tool-breadcrumbs span { color:var(--muted); }
+</style>

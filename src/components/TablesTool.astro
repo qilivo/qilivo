@@ -1,0 +1,39 @@
+---
+const {rank} = Astro.props;
+const csvInput = rank === 19 || rank === 29;
+const tableExample = 'id,name,quantity\n001,Tea,3\n002,Coffee,7';
+const jsonExample = '[{"id":"001","order":{"name":"Tea"},"tags":["hot","green"]},{"id":"002","order":{"name":"Coffee"},"tags":["hot"]}]';
+---
+<section class="work-form" data-tables={rank} aria-label="Table conversion">
+  {rank === 18 ? <>
+    <label>Excel workbook (.xlsx)<input data-book type="file" accept=".xlsx"/></label>
+    <label>Worksheet<select data-sheet disabled></select></label>
+    <label>Dates<select data-date><option value="iso">Date and time (ISO 8601, UTC)</option><option value="day">Date only (YYYY-MM-DD)</option></select></label>
+    <p class="hint">Exports stored values, cached formula results and simple leading-zero formats such as 000000. Other visual number formats are omitted.</p>
+  </> : <>
+    {csvInput && <label>Open a CSV file (optional)<input data-file type="file" accept=".csv,.tsv,.txt"/></label>}
+    <label>{csvInput ? 'CSV input' : 'JSON records'}<textarea data-source rows="6" spellcheck="false" placeholder={csvInput ? tableExample : jsonExample}></textarea></label>
+    <button class="button secondary" type="button" data-example>Try an example</button>
+  </>}
+  {rank !== 30 && <label>Delimiter<select data-delimiter><option value=",">Comma</option><option value=";">Semicolon</option><option value="tab">Tab</option></select></label>}
+  {csvInput && <label>Decimal separator in numbers<select data-decimal><option value=".">Point: 1234.56</option><option value=",">Comma: 1.234,56</option></select></label>}
+  {csvInput && <label class="inline-choice"><input type="checkbox" data-header checked/> First row contains column names</label>}
+  {rank === 30 && <label>Array handling<select data-expand><option value="">Keep arrays in one cell</option></select></label>}
+  {(rank === 18 || rank === 30) && <>
+    <label>CSV encoding<select data-encoding><option value="bom">UTF-8 with BOM (Excel)</option><option value="utf8">UTF-8</option><option value="utf16">UTF-16 little endian</option></select></label>
+    <label class="inline-choice"><input type="checkbox" data-safe checked/> Protect formula-like text when opening in a spreadsheet</label>
+  </>}
+  <button class="button" type="button" data-preview>Preview table</button>
+  <p role="status" data-status></p>
+  <section data-review hidden aria-label="Table preview">
+    {rank === 18 && <p class="hint" data-formula-note role="status" hidden></p>}
+    <div data-options></div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Preview of the first 10 rows"><table data-table></table></div>
+    <button class="button" type="button" data-export>{rank === 19 ? 'Create Excel workbook' : rank === 29 ? 'Create JSON' : 'Create CSV'}</button>
+  </section>
+  <a class="button secondary" data-download hidden>Download result</a>
+</section>
+<script>
+  import { initTables } from '../lib/data-tables-ui';
+  document.querySelectorAll<HTMLElement>('[data-tables]').forEach(initTables);
+</script>

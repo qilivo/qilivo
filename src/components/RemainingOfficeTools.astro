@@ -1,0 +1,79 @@
+---
+const {rank}=Astro.props;
+const cfg:Record<number,[string,string,string]>={
+  61:['Preview Markdown','','Formatting is preserved. Images, scripts, and active links are removed from the exported HTML.'],
+  62:['Accept revisions and remove comments','.docx','Creates a DOCX copy with tracked edits accepted. Inspect complex layouts after saving.'],
+  64:['Create Word document','.pdf','Uses selectable PDF text. The Word document preserves page breaks and reading order where possible.'],
+  68:['Save completed PDF','.pdf','Edit supported text, checkbox, and choice fields in AcroForm PDFs.'],
+  69:['Save selected images','.pdf','Extracts supported embedded raster images as PNG. Repeated uses of one image on a page appear once.'],
+  73:['Rotate selected pages','.pdf','Use a page list such as 1, 3-5. Leave it empty to rotate all pages.'],
+  80:['Open book','.epub','Read the text and tables of an unencrypted EPUB in chapter order.'],
+  98:['Create PowerPoint slides','.pdf','Each PDF page becomes a fitted slide image. The text on these slides is part of the image.'],
+  99:['Export reviewed transactions','.pdf','Reads dated rows containing a description, signed amount, and running balance. Amounts must have two decimals. Review the detected rows.'],
+  103:['Remove Word properties','.docx','Clears core and custom properties and supported application properties. Visible text and comments can still identify people.'],
+  108:['Save selected attachments','.pdf','Choose embedded documents to save. Files are listed by name.'],
+  117:['Extract document text','.docx','Exports body paragraphs and table cells in document order. Documents with styles that hide text require review in Word.'],
+  118:['Create Markdown','.docx','Converts headings, lists, paragraphs, and tables. Documents with styles that hide text require review in Word.'],
+  119:['Export reviewed CSV','.png,.jpg,.jpeg','Recognize a printed table with clearly separated columns. Review the cells before exporting.'],
+  120:['Save bookmarks','.pdf','Use one page number and title per line. The saved outline uses a single level and replaces the existing outline.'],
+  125:['Compress copy','.pdf','Creates a visual copy with JPEG pages. Text selection, links, form fields, and accessibility structure are lost in the rebuilt copy. A smaller original is preserved.'],
+  140:['Recognize images','.png,.jpg,.jpeg','Processes images in sequence. Download a ZIP with a text file for each image.'],
+  143:['Create redacted PDF','.pdf','Draw a rectangle or enter percentages measured from the top left. The same area is removed on each chosen page. The exported copy contains page images.'],
+  147:['Convert workbook to PDF','.xlsx','The local Qilivo helper sends the selected file to LibreOffice on this computer, respecting worksheet print areas and page settings.'],
+  148:['Convert document to PDF','.docx','The local Qilivo helper renders headers, tables, and page layout with LibreOffice on this computer. Missing fonts may be substituted.'],
+  151:['Convert slides to PDF','.pptx','The local Qilivo helper renders slides with LibreOffice on this computer. Missing fonts may be substituted.'],
+  156:['Inspect documents','.docx,.pdf,.jpg,.jpeg','Reports supported metadata, revision marks, attachments and annotations. For Word files, check the hidden-style indicator as well as directly hidden runs.'],
+  157:['Create PDF bundle','.pdf','Arrange the source PDFs. The output includes a contents page, numbered pages, bookmarks, and a separate source log with file hashes.'],
+  166:['Create metadata inventory','.pdf,.docx,.jpg,.jpeg','Lists supported JPEG tags, Office document properties, and PDF information for each selected file.'],
+  177:['Inspect hidden content','.docx','Lists directly hidden text, comments, headers, footers and embedded files. The report also flags style rules that can hide text. Inspect those passages in Word.'],
+  178:['Save annotated PDF','.pdf','Place one highlight or text note. Enter coordinates as percentages of the visible page.'],
+  182:['Prepare release copy','.pdf,.docx','DOCX export masks your exact phrases and omits directly hidden text. Documents with styles that hide text require review in Word. PDF export covers the chosen area and rebuilds pages as images. Read the final copy before publishing.'],
+};
+const [action,accept,hint]=cfg[rank];
+const multi=[140,156,157,166].includes(rank), geometry=[143,178,182].includes(rank);
+---
+<section class="work-form" data-office-new={rank} aria-label={action}>
+  <p class="hint">{hint}</p>
+  {rank===61?<label>Markdown source<textarea data-office="source" rows="7" maxlength="500000"></textarea></label>:<label>{multi?'Source files':'Source file'}<input type="file" data-office="file" accept={accept} multiple={multi?'':undefined}/></label>}
+  {multi&&<p class="hint">Up to 25 files, 25 MiB each and 100 MiB total.</p>}
+  {rank===157&&<ol data-office-order aria-label="Bundle order"></ol>}
+  {rank===68&&<div data-office-fields></div>}
+  {[69,108].includes(rank)&&<fieldset data-office-choices hidden><legend>Items to save</legend></fieldset>}
+  {rank===80&&<><label class="inline-choice"><input type="checkbox" data-office="remember"/> Remember this book’s reading position on this device</label><label data-book-nav hidden>Chapter<select data-office="chapter"></select></label></>}
+  {[73,143,182].includes(rank)&&<label data-office-pdf>Pages or ranges (optional)<input data-office="pages" placeholder="1, 3-5"/></label>}
+  {rank===73&&<label>Rotation<select data-office="rotation"><option value="90">90° clockwise</option><option value="180">180°</option><option value="-90">90° counterclockwise</option></select></label>}
+  {[99,119,120].includes(rank)&&<label>{rank===120?'Bookmarks (page | title)': 'Review rows (tab-separated cells)'}<textarea rows="7" data-office="review" spellcheck="false"></textarea></label>}
+  {[119,140].includes(rank)&&<label>Recognition language<select data-office="language"><option value="eng">English</option><option value="spa">Spanish</option></select></label>}
+  {rank===119&&<button type="button" class="button secondary" data-office-scan>Recognize table</button>}
+  {rank===125&&<><label>Resolution (DPI)<input type="number" data-office="dpi" value="96" min="36" max="180"/></label><label>JPEG quality (%)<input type="number" data-office="quality" value="65" min="10" max="95"/></label></>}
+  {rank===151&&<label class="inline-choice"><input type="checkbox" data-office="notes"/> Include speaker notes pages</label>}
+  {rank===182&&<label data-office-docx hidden>Exact phrases to replace (one per line)<textarea data-office="terms" rows="4"></textarea></label>}
+  {geometry&&<fieldset data-office-pdf><legend>Page area</legend>
+    <label>{rank===178?'Page number':'Preview page'}<input data-office="page" type="number" value="1" min="1" step="1"/></label>
+    <button type="button" class="button secondary" data-office-preview>Preview page</button>
+    <canvas data-office-canvas hidden aria-label="Page preview. Drag to select an area or use the coordinate fields below."></canvas>
+    <div class="coords">{[['x','Left',10],['y','Top',10],['width','Width',30],['height','Height',12]].map(([key,label,value])=><label>{label} (%)<input type="number" data-office={key} value={value} min="0" max="100" step="any"/></label>)}</div>
+  </fieldset>}
+  {rank===178&&<><label>Annotation<select data-office="kind"><option value="highlight">Highlight</option><option value="note">Text note</option></select></label><label>Note text<input data-office="note" maxlength="1000" value="Review"/></label></>}
+  <button type="button" class="button" data-office-run>{action}</button>
+  <p class="status" data-office-status role="status"></p>
+  <section data-office-result hidden aria-label="Result">
+    <h2 tabindex="-1" data-office-heading>Result</h2>
+    <div data-office-doc hidden class="document-preview" tabindex="0" role="region" aria-label="Document preview"></div>
+    <pre data-office-report hidden></pre><div data-office-downloads class="downloads"></div>
+  </section>
+</section>
+<script>
+  import {initOffice} from '../lib/remaining-office-ui.mjs';
+  document.querySelectorAll('[data-office-new]').forEach(initOffice);
+</script>
+<style>
+  .coords {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem}
+  .document-preview, pre {border:1px solid var(--rule);border-radius:.5rem;background:var(--surface);padding:1rem;max-height:30rem;overflow:auto;overflow-wrap:anywhere}
+  pre{white-space:pre-wrap;font:inherit}
+  .document-preview :global(h1),.document-preview :global(h2){font-size:1.35rem}
+  .document-preview :global(p+p){margin-top:.6rem}
+  .downloads{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.7rem}
+  canvas {display:block;max-width:100%;max-height:26rem;touch-action:none;margin:.65rem 0}
+  [data-office-order] :global(button){font:inherit;min-height:36px;margin:.3rem}
+</style>

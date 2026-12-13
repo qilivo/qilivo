@@ -1,0 +1,38 @@
+/* DM Sans covers the Latin UI, including Polish and Portuguese diacritics.
+   Non-Latin faces have per-language stylesheets with Unicode-range subsets. */
+:root {
+  --ui-font: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
+  --display-serif: 'Instrument Serif', Georgia, serif;
+  font-family: var(--ui-font);
+}
+.hero h1 em {
+  font-family: var(--display-serif);
+  font-weight: 400;
+  letter-spacing: -.035em;
+}
+:root:lang(hi) {
+  --ui-font: 'Noto Sans Devanagari Variable', 'Nirmala UI', 'Kohinoor Devanagari', 'DM Sans Variable', sans-serif;
+  line-height: 1.65;
+}
+:root:lang(ja) {
+  --ui-font: 'Noto Sans JP Variable', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+  line-height: 1.65;
+  line-break: strict;
+}
+:root:lang(ko) {
+  --ui-font: 'Noto Sans KR Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+:root:is(:lang(hi),:lang(ja),:lang(ko)) :is(h1,h2,h3,.slogan,.hero-note,.tool-lead,.button,label) {
+  letter-spacing: normal;
+}
+:root:is(:lang(hi),:lang(ja),:lang(ko)) :is(h1,h2,h3) {
+  line-height: 1.35;
+}
+:root:is(:lang(hi),:lang(ja),:lang(ko)) .hero h1 em {
+  font: inherit;
+}
+.brand { font-family: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif; }
+:root .json-changes summary {font-family: var(--ui-font);}
+

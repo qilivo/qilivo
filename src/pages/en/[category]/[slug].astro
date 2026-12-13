@@ -1,0 +1,68 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import ExifTool from '../../../components/ExifTool.astro';
+import JsonDiff from '../../../components/JsonDiff.astro';
+import UnitConverter from '../../../components/UnitConverter.astro';
+import DataTools from '../../../components/DataTools.astro';
+import MediaTools from '../../../components/MediaTools.astro';
+import PdfTools from '../../../components/PdfTools.astro';
+import TextTools from '../../../components/TextTools.astro';
+import RemainingDataTools from '../../../components/RemainingDataTools.astro';
+import RemainingMediaTools from '../../../components/RemainingMediaTools.astro';
+import RemainingOfficeTools from '../../../components/RemainingOfficeTools.astro';
+import RemainingTextTools from '../../../components/RemainingTextTools.astro';
+import { tools, toolUrl, needsLocalHelper } from '../../../data/tools';
+import ToolBreadcrumbs from '../../../components/ToolBreadcrumbs.astro';
+import ResultSupport from '../../../components/ResultSupport.astro';
+import {hubFor, relatedTools} from '../../../data/navigation';
+import {toolSeoTitle} from '../../../data/seo-titles';
+export function getStaticPaths() {
+  return tools.map(tool => ({params: {category: tool.category,slug: tool.slug}, props: {tool}}));
+}
+const { tool } = Astro.props;
+const families = {data: DataTools, media: MediaTools, pdf: PdfTools, text: TextTools, newdata: RemainingDataTools, newmedia: RemainingMediaTools, newoffice: RemainingOfficeTools, newtext: RemainingTextTools};
+const localOnly = needsLocalHelper(tool);
+const officeHelper = localOnly && tool.rank !== 186;
+const Family = tool.engine in families ? families[tool.engine as keyof typeof families] : null;
+const hub = hubFor(tool.category);
+const related = relatedTools(tool);
+---
+<Base title={toolSeoTitle(toolUrl(tool))} description={tool.description}>
+<div class="wrap tool-page">
+  <ToolBreadcrumbs current={tool.name} category={hub} />
+  <h1>{tool.name}</h1><p class="lead">{tool.intro}</p>
+  <p class="privacy-line"><Icon name="lock" size={16}/> {officeHelper ? 'Uses LibreOffice on this computer.' : tool.rank === 186 ? 'The local helper contacts the site you enter.' : 'Runs on your device.'} <a href="/about/#privacy">How privacy works</a></p>
+  <div class="tool-panel" spellcheck="false">
+    <noscript><p>Enable JavaScript to run this tool in your browser.</p></noscript>
+    {tool.engine === 'exif' && <ExifTool mode={tool.rank === 1 ? 'view' : 'remove'}/>}
+    {tool.engine === 'json' && <JsonDiff/>}
+    {tool.engine === 'unit' && <UnitConverter/>}
+    {Family && (localOnly ? (
+      <>
+        <section data-local-notice>
+          <h2>Local version only</h2>
+          <p>This tool needs the local version of Qilivo on your computer.</p>
+          <a class="back-link" href="/about/#source">Get the source and setup instructions <Icon name="arrow" size={17}/></a>
+        </section>
+        <div data-local-workspace hidden><Family rank={tool.rank}/></div>
+        <script is:inline>
+          if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
+            document.querySelector('[data-local-notice]').hidden = true;
+            document.querySelector('[data-local-workspace]').hidden = false;
+          }
+        </script>
+      </>
+    ) : <Family rank={tool.rank}/>)}
+  </div>
+  <ResultSupport />
+  <section class="related" aria-labelledby="related-tools">
+    <h2 id="related-tools">Related tools</h2>
+    <div>{related.map(other => (
+      <span class="related-item">
+        <a href={toolUrl(other)} aria-describedby={needsLocalHelper(other) ? 'local-' + other.rank : undefined}>{other.name}<Icon name="arrow" size={16}/></a>
+        {needsLocalHelper(other) && <span id={'local-' + other.rank} class="local-label">Local version only</span>}
+      </span>
+    ))}</div>
+  </section>
+</div></Base>

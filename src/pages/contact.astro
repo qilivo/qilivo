@@ -1,0 +1,176 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base title="Contact Qilivo — Feedback and Support" description="Send a question, report a problem or suggest a tool. Include an email address for a reply.">
+  <div class="wrap contact-page">
+    <a href="/#tools" class="back-link"><Icon name="back" size={16}/> Back to tools</a>
+    <h1 id="contact-title">Contact Qilivo</h1>
+    <p class="lead">Send a question, report a problem or suggest a tool. Include an email address for a reply.</p>
+    <noscript><p class="notice">This form needs JavaScript to send a message.</p></noscript>
+    <form id="contact-form" class="panel" aria-labelledby="contact-title" method="post" novalidate hidden>
+      <div>
+        <label for="contact-email">Your email address</label>
+        <input id="contact-email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" dir="ltr" aria-describedby="email-error"/>
+        <p id="email-error" class="error" hidden>Enter a valid email address for a reply.</p>
+      </div>
+      <div>
+        <label for="contact-message">Message</label>
+        <p class="hint" id="message-hint">If you report a problem, include the tool name and what happened.</p>
+        <textarea id="contact-message" rows="5" maxlength="4000" required autocomplete="off" spellcheck="false" dir="auto" aria-describedby="message-hint message-limit message-error"></textarea>
+        <div class="meter">
+          <p id="message-error" class="error" hidden>Enter a message of up to 4,000 characters.</p>
+          <span id="message-limit" class="hint" dir="ltr"><span data-count>0</span> / 4000</span>
+        </div>
+      </div>
+      <div hidden inert>
+        <label for="contact-website">Leave this field empty</label>
+        <input id="contact-website" type="text" name="website" tabindex="-1" autocomplete="off"/>
+      </div>
+      <div class="disclosure">
+        <Icon name="lock" size={18}/>
+        <div>
+          <p>When you send this form, your email address and message go to Qilivo by email. Tool inputs, files and results are not attached.</p>
+          <p>Please leave out passwords, private files and sensitive details.</p>
+        </div>
+      </div>
+      <div role="alert">
+        <p class="error notice" data-rate-limit hidden>Too many attempts. Please wait a few minutes and try again.</p>
+        <p class="error notice" data-delivery-error hidden>We couldn’t confirm delivery. Your message is still here. Please try again later.</p>
+      </div>
+      <div class="actions">
+        <button class="button" type="submit">
+          <Icon name="mail" size={20}/>
+          <span data-ready>Send message</span><span data-sending hidden>Sending…</span>
+        </button>
+        <a href="/about/#contact-privacy">How privacy works</a>
+      </div>
+    </form>
+    <section class="panel" aria-labelledby="sent-heading" id="contact-success" hidden>
+      <h2 id="sent-heading" tabindex="-1"><Icon name="check" size={24}/> Message sent</h2>
+      <p>Thanks for getting in touch. We’ll reply to the address you provided.</p>
+      <button class="button secondary" type="button" data-new-message>Send another message</button>
+    </section>
+  </div>
+</Base>
+<script>
+  const form = document.querySelector<HTMLFormElement>('#contact-form')!;
+  const email = form.querySelector<HTMLInputElement>('#contact-email')!;
+  const message = form.querySelector<HTMLTextAreaElement>('#contact-message')!;
+  const website = form.querySelector<HTMLInputElement>('#contact-website')!;
+  const count = form.querySelector<HTMLElement>('[data-count]')!;
+  const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  const ready = form.querySelector<HTMLElement>('[data-ready]')!;
+  const sending = form.querySelector<HTMLElement>('[data-sending]')!;
+  const limited = form.querySelector<HTMLElement>('[data-rate-limit]')!;
+  const failure = form.querySelector<HTMLElement>('[data-delivery-error]')!;
+  const success = document.getElementById('contact-success')!;
+  const updateCount = () => { count.textContent = String(message.value.length); };
+  const flag = (input: HTMLInputElement | HTMLTextAreaElement, invalid: boolean) => {
+    document.getElementById(input === email ? 'email-error' : 'message-error')!.hidden = !invalid;
+    if (invalid) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  };
+  const pending = (busy:boolean) => {
+    email.readOnly = message.readOnly = busy;
+    button.disabled = ready.hidden = busy;
+    sending.hidden = !busy;
+    form.setAttribute('aria-busy', String(busy));
+  };
+  for (const input of [email, message]) input.addEventListener('input', () => {
+    flag(input, false);
+    updateCount();
+    failure.hidden = limited.hidden = true;
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    failure.hidden = limited.hidden = true;
+    const address = email.value.trim();
+    const body = message.value.trim();
+    const invalidEmail = !email.validity.valid || address.length > 254 ||
+      !/^[\x21-\x7E]+@[^@\s]+\.[^@\s]+$/.test(address) ||
+      address.startsWith('.') || address.includes('..') || address.includes('.@') ||
+      address.split('@')[0].length > 64;
+    const invalidMessage = !body || message.value.length > 4000;
+    flag(email, invalidEmail);
+    flag(message, invalidMessage);
+    if (invalidEmail || invalidMessage) {
+      (invalidEmail ? email : message).focus();
+      return;
+    }
+    pending(true);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 30000);
+    try {
+      // An explicit allowlist prevents page state, tool data and URL parameters from entering mail.
+      const response = await fetch('/api/contact', {
+        method: 'POST', mode: 'same-origin', credentials: 'omit', redirect: 'error',
+        // Keep a verifiable Origin on POST, without disclosing any path or query.
+        cache: 'no-store', referrerPolicy: 'origin', signal: controller.signal,
+        headers: {'Content-Type':'application/json','X-Qilivo-Contact':'1'},
+        body: JSON.stringify({email:address, message:body, website:website.value}),
+      });
+      if (response.status === 429) {
+        limited.hidden = false;
+      } else if (response.status === 200 && response.headers.get('Content-Type')?.includes('application/json') &&
+        (await response.json())?.ok === true) {
+        form.reset();
+        updateCount();
+        form.hidden = true;
+        success.hidden = false;
+        document.getElementById('sent-heading')!.focus();
+      } else {
+        failure.hidden = false;
+      }
+    } catch {
+      failure.hidden = false;
+    } finally {
+      window.clearTimeout(timeout);
+      pending(false);
+    }
+  });
+  success.querySelector('button')!.addEventListener('click', () => {
+    success.hidden = true;
+    form.hidden = false;
+    email.focus();
+  });
+  window.addEventListener('pageshow', updateCount);
+  updateCount();
+  form.hidden = false;
+</script>
+<style>
+  .contact-page { max-width: 42rem; padding-block: clamp(1.3rem, 3vw, 2.75rem) clamp(3rem, 6vw, 5rem); }
+  h1 { font-size: clamp(2.4rem, 6vw, 4.35rem); font-weight: 620; letter-spacing: -.06em; text-wrap: balance; }
+  .lead { font-size: clamp(1.05rem, 1.6vw, 1.22rem); margin-top: .5rem; }
+  .panel {
+    display: grid; grid-template-columns: minmax(0,1fr); gap: 1.2rem;
+    margin-top: 1.45rem; padding: clamp(1rem, 3vw, 1.8rem);
+    border: 1px solid var(--rule); border-radius: 1rem; background: var(--surface);
+  }
+  label { display: block; font-size: 1.06rem; font-weight: 640; overflow-wrap: anywhere; }
+  input, textarea {
+    display: block; min-width: 0; width: 100%; min-height: 48px; padding: .7rem .85rem; margin-top: .45rem;
+    border: 1px solid #788477; border-radius: .55rem; background: white; color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 8rem; }
+  [aria-invalid] { border-color: #9b352a; }
+  .meter, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1.4rem; }
+  .meter { margin-top: .25rem; align-items: baseline; }
+  #message-limit { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+  .disclosure { display: flex; gap: .55rem; font-size: .94rem; color: var(--muted); }
+  .disclosure svg { margin-top: .15rem; }
+  .disclosure p + p, input + .error { margin-top: .35rem; }
+  [role=alert]:not(:has(p:not([hidden]))) { margin-block: -.6rem; }
+  .error { color: #8d281e; font-weight: 550; }
+  .notice { border-inline-start: 3px solid currentColor; padding-inline-start: .8rem; }
+  .actions a { min-height: 44px; display: inline-flex; align-items: center; }
+  .button { justify-self: start; }
+  button:disabled { cursor: wait; background: #485f4b; }
+  #sent-heading { font-size: 1.6rem; letter-spacing: -.035em; }
+  #sent-heading svg { color: var(--green); vertical-align: -.12em; }
+  @media (max-width: 30rem) {
+    .actions { justify-content: center; }
+    .button { width: 100%; }
+  }
+</style>

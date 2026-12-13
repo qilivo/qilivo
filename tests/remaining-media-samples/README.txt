@@ -1,0 +1,1 @@
+sensor.dng is a synthetic 64 × 64 Bayer mosaic with DNG tags generated for these tests. speech.wav is a synthetic recording of "one two three four five six seven eight nine" generated with Windows speech synthesis. animation.gif contains alternating red and blue frames. The fixtures contain no personal data.

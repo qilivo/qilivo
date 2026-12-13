@@ -1,0 +1,104 @@
+---
+interface Props { rank: number }
+const {rank} = Astro.props;
+const photos = rank === 36, image = rank === 53, pair = rank === 37;
+const multi = rank === 23 || photos;
+const settings: Record<number, [string,string]> = {
+  6: ['Flatten PDF','Creates a 144 DPI image of each page, including visible form values and annotations. Text and forms become part of the image. Up to 60 pages.'],
+  11: ['Recognize scanned pages','Adds selectable words to scanned pages and preserves their images. Pages with a text layer are skipped. Select up to 12 scanned pages.'],
+  13: ['Download reviewed table','Choose a page with selectable text and aligned columns. Review the detected cells before exporting a CSV that opens in Excel.'],
+  14: ['Save edited PDF','Edit one line of text in its original font. A font stored in the PDF can only show the characters it already contains. Slightly longer text is narrowed to fit the original width. Editing text is unsuitable for redaction.'],
+  23: ['Merge PDFs','Choose two or more PDFs and arrange them in reading order. Copies the pages into one document.'],
+  24: ['Split PDF','Each comma-separated range becomes a separate PDF. Leave the field empty to export every page separately.'],
+  25: ['Save reordered PDF','Move page thumbnails and deselect pages to leave them out. Up to 60 pages.'],
+  26: ['Add page numbers','Choose the first number and its position on the visible page. Measurements use PDF points (72 points per inch).'],
+  27: ['Add watermark','Adds centered, translucent text to each page. Choose text that fits a single line.'],
+  28: ['Extract text','Extracts the text layer in page order and flags pages that may need OCR.'],
+  35: ['Convert pages to JPG','Choose pages and a resolution from 36 to 300 DPI. Each image can be up to 18 megapixels.'],
+  36: ['Create PDF','Arrange JPEG photos and choose a page size. Each image is fitted to a separate page with its proportions preserved.'],
+  37: ['Compare PDFs','Compares page sizes, text and rendered pixels in page order. Shows previews for the first three changed pages. Up to 60 pages per file.'],
+  42: ['Place signature','Places an image of your handwritten signature onto one page. Choose its position in points (72 points per inch). This creates a visual signature.'],
+  46: ['Remove PDF metadata','Removes document information properties and XMP streams, then reopens the copy to verify them. Page content, annotations and attachments may still identify the author.'],
+  53: ['Recognize text','Recognizes printed text in a PNG or JPEG. Review the transcription before saving it. Choose an image up to 18 megapixels.'],
+};
+const [action, hint] = settings[rank];
+---
+<section class="pdf-tool" data-pdf-tool={rank} aria-label={action}>
+  <p class="pdf-intro">{hint}</p>
+  <label>{pair?'Original PDF':multi?photos?'JPEG photos':'PDF files':image?'Image':'PDF file'}
+    <input type="file" data-pdf-file accept={photos?'image/jpeg,.jpg,.jpeg':image?'image/png,image/jpeg,.png,.jpg,.jpeg':'application/pdf,.pdf'} multiple={multi?'':undefined}/>
+  </label>
+  {pair && <label>Revised PDF<input type="file" data-second accept="application/pdf,.pdf"/></label>}
+  <p class="hint">Up to 25 MiB per file.{multi ? ' Up to 30 files and 100 MiB in total.' : ''}</p>
+  {multi && <ol data-file-order class="file-order" aria-label="File order"></ol>}
+  {rank===25 && <ol data-thumbs class="thumbnail-grid" aria-label="Page order"></ol>}
+  {rank===13 && <>
+    <label>Table page<input data-opt="page" type="number" min="1" step="1" value="1"/></label>
+    <button type="button" class="button secondary" data-review>Read table on this page</button>
+    <fieldset data-table-review hidden><legend>Review detected table</legend>
+      <label>Table cells<textarea data-table rows="7" spellcheck="false"></textarea></label>
+      <p class="hint">Columns are separated by tabs and rows by line breaks. Edit the values or paste a corrected table.</p>
+    </fieldset>
+  </>}
+  {rank===14 && <>
+    <label>Text block<select data-opt="block"><option>Choose a PDF first</option></select></label>
+    <label>Replacement text<input data-opt="value" type="text" maxlength="1500"/></label>
+  </>}
+  {[11,24,35].includes(rank) && <label>Pages or ranges <span class="hint">(optional)</span>
+    <input data-opt="pages" type="text" placeholder="For example, 1, 3-5"/>
+  </label>}
+  {[11,53].includes(rank) && <>
+    <label>Recognition language<select data-opt="language"><option value="eng">English</option><option value="spa">Spanish</option></select></label>
+    <p class="hint">The browser loads the OCR engine and selected language from Qilivo. The English language data is 2.8 MiB and Spanish is 2.0 MiB.</p>
+  </>}
+  {rank===26 && <div class="pdf-options">
+    <label>First page number<input type="number" value="1" min="0" max="999999" step="1" data-opt="start"/></label>
+    <label>Margin (pt)<input type="number" value="24" min="0" max="144" data-opt="margin"/></label>
+    <label>Position<select data-opt="position">
+      {['bottom-center','bottom-right','bottom-left','top-center','top-right','top-left'].map(value=><option value={value}>{value[0].toUpperCase()+value.slice(1).replace('-',' ')}</option>)}
+    </select></label>
+  </div>}
+  {rank===27 && <label>Watermark text<input data-opt="value" type="text" value="Draft" maxlength="120"/></label>}
+  {rank===35 && <label>Resolution (DPI)<input data-opt="dpi" type="number" min="36" max="300" value="144"/></label>}
+  {rank===36 && <label>Page size<select data-opt="paper"><option>A4</option><option>Letter</option><option value="image">Match image at 96 DPI</option></select></label>}
+  {rank===42 && <>
+    <label>Signature image<input type="file" data-signature accept="image/png,image/jpeg,.png,.jpg,.jpeg"/></label>
+    <div class="pdf-options">
+      {[[ 'page','Page number',1,1 ],['width','Signature width (pt)',120,1],['x','Distance from left (pt)',36,0],['y','Distance from top (pt)',36,0]].map(([key,label,value,min])=><label>{label}<input type="number" data-opt={key} value={value} min={min}/></label>)}
+    </div>
+  </>}
+  <div class="pdf-actions"><button type="button" class="button" data-pdf-run disabled>{action}</button><button type="button" class="button secondary" data-cancel hidden>Cancel</button></div>
+  <p data-pdf-status class="status" role="status" aria-atomic="true"></p>
+  <section class="result" data-pdf-result hidden aria-label="Result">
+    <h2 tabindex="-1" data-pdf-heading>Result</h2>
+    <pre data-report hidden></pre>
+    <div data-pairs></div>
+    <label data-transcription hidden>Recognized text<textarea rows="8" data-editable></textarea></label>
+    <div class="pdf-actions" data-downloads></div>
+  </section>
+</section>
+<script>
+  import {initPdfTool} from '../lib/pdf-ui.mjs';
+  document.querySelectorAll<HTMLElement>('[data-pdf-tool]').forEach(initPdfTool);
+</script>
+<style>
+  .pdf-tool {min-width:0;overflow-wrap:anywhere}
+  .pdf-intro {margin-top:0}
+  .pdf-tool label {display:block; font-weight:650; margin-block:.75rem}
+  .pdf-tool :is(input,select,textarea) {display:block; width:100%; box-sizing:border-box; min-width:0; min-height:44px; padding:.6rem; margin-top:.25rem; border:1px solid var(--muted); border-radius:.4rem; color:var(--ink); background:var(--surface); font:inherit}
+  .pdf-tool input[type=file] {font-weight:400}
+  .pdf-tool :is(textarea,pre) {white-space:pre-wrap; overflow-wrap:anywhere; font-family:ui-monospace,monospace; font-weight:400}
+  .pdf-tool pre {max-height:25rem;overflow:auto}
+  .pdf-tool fieldset {min-width:0; padding:.8rem; border:1px solid var(--rule)}
+  .pdf-actions,.pdf-tool :global(.pdf-actions) {display:flex; flex-wrap:wrap; gap:.6rem; margin-block:.85rem}
+  .pdf-actions :global(a) {max-width:100%; white-space:normal;overflow-wrap:anywhere}
+  .pdf-tool :disabled {cursor:default;opacity:.65}
+  .pdf-options,.thumbnail-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.65rem}
+  .thumbnail-grid,.file-order {padding:0;list-style:none}
+  .thumbnail-grid :global(li),.file-order :global(li){border-block-end:1px solid var(--rule);padding:.5rem 0}
+  .thumbnail-grid :global(img) {display:block;max-width:100%;border:1px solid var(--rule)}
+  .thumbnail-grid :global(input[type=checkbox]) {display:inline-block;width:1.1rem;min-height:1.1rem;height:1.1rem;vertical-align:middle;margin:0 .4rem 0 0}
+  .pdf-tool :global(.order-button) {font:inherit; min-height:40px; padding:.3rem .55rem; margin:.15rem .3rem .15rem 0; border:1px solid var(--muted); border-radius:.4rem;background:var(--surface);color:var(--ink)}
+  .pdf-tool :global(figure) {margin:1rem 0}
+  .pdf-tool :global(figure img) {display:block;max-width:100%;max-height:20rem;border:1px solid var(--rule)}
+</style>

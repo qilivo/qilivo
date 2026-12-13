@@ -1,0 +1,43 @@
+---
+import {configs} from '../lib/remaining-data-config.mjs';
+interface Props { rank: number }
+type Field = { key: string; label: string; value?: string; accept?: string } & (
+  { type:'select'; choices: [string, string][] } |
+  { type:'text'|'url'|'password'|'number'|'document'|'textarea'|'checkbox'|'file'|'files'|'folder' }
+);
+const {rank}: Props = Astro.props;
+function hasConfig(key: number): key is keyof typeof configs {
+  return Object.hasOwn(configs, key);
+}
+if (!hasConfig(rank)) throw new Error('Missing data tool configuration for ' + rank);
+const config = configs[rank];
+const fields: Field[] = config.fields;
+---
+<section data-extra-rank={rank} class="work-form" aria-label={config.action}>
+  {config.hint && <p class="hint">{config.hint}</p>}
+  {config.example && <button type="button" data-demo class="button secondary">Try an example</button>}
+  {fields.map(f => <div>
+    {f.type==='checkbox' ? <label class="inline-choice"><input type="checkbox" data-field={f.key}/>{f.label}</label> :
+    <label>{f.label}
+      {f.type==='select' ? <select data-field={f.key}>{f.choices.map(([k,label])=><option value={k}>{label}</option>)}</select> :
+       f.type==='document'||f.type==='textarea' ? <textarea data-field={f.key} rows={f.type==='document'?5:3} spellcheck="false" autocomplete="off">{f.value}</textarea> :
+       f.type==='files'||f.type==='file'||f.type==='folder' ? <input type="file" data-field={f.key} multiple={f.type==='file'?undefined:''} {...(f.type==='folder'?{webkitdirectory:''}:{})} accept={f.accept||undefined}/> :
+       <input data-field={f.key} type={f.type} value={f.value||undefined} autocomplete="off" spellcheck="false"/>}
+    </label>}
+    {f.type==='document' && <label class="file-option">Open UTF-8 file<input data-load={f.key} type="file" accept={f.accept}/></label>}
+  </div>)}
+  <button class="button" type="button" data-process>{config.action}</button>
+  <p data-extra-status role="status" aria-atomic="true"></p>
+  <fieldset data-entry-list hidden><legend>Files to extract</legend><div data-entries></div><button type="button" class="button secondary" data-extract>Save selected files</button></fieldset>
+  <section data-extra-result hidden aria-label="Result"><pre data-extra-preview tabindex="0" aria-label="Result preview"></pre><div data-extra-files></div></section>
+</section>
+<script>
+  import {initDataTool} from '../lib/remaining-data-ui.mjs';
+  document.querySelectorAll('[data-extra-rank]').forEach(initDataTool);
+</script>
+<style>
+ .file-option {margin-top:.55rem;font-size:.92rem;}
+ [data-extra-preview] {white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:28rem;max-width:100%;font:inherit;font-family:ui-monospace,monospace;}
+ [data-extra-files] {display:flex;flex-wrap:wrap;gap:.5rem;}
+ [data-entries] {max-height:22rem;overflow:auto;margin-bottom:.8rem;}
+</style>

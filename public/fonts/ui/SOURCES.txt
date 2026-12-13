@@ -1,0 +1,7 @@
+Qilivo serves subsets of Google Fonts Noto Sans Devanagari, Noto Sans JP
+and Noto Sans KR, distributed under SIL Open Font License 1.1.
+Revision 97b86ff6f36da243cc5de16185f9e82eebec2970 of https://github.com/google/fonts
+Original files under ofl/notosansdevanagari, ofl/notosansjp and ofl/notosanskr.
+See scripts/subset-ui-fonts.py for SHA-256 hashes and reproducible subsetting.
+Original copyright and license texts accompany each font here.
+

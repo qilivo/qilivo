@@ -1,0 +1,329 @@
+---
+interface Props { mode: 'view' | 'remove' }
+const { mode } = Astro.props;
+const fileId = 'jpeg-input-' + mode;
+const hintId = 'jpeg-hint-' + mode;
+---
+<section class="jpeg-workspace tool-form" data-jpeg-tool={mode} aria-label={mode === 'view' ? 'View photo metadata' : 'Remove photo EXIF'}>
+  <div class="file-field">
+    <label for={fileId}>Choose a photo</label>
+    <p class="hint" id={hintId}>Single JPEG image (.jpg or .jpeg), up to 25 MiB.</p>
+    <input id={fileId} data-file type="file" accept="image/jpeg,.jpg,.jpeg" aria-describedby={hintId} />
+  </div>
+  <div class="jpeg-actions">
+    <button type="button" class="button secondary" data-sample>Try an example</button>
+    <button type="button" class="button secondary" data-clear hidden>Clear</button>
+  </div>
+  <noscript>Enable JavaScript to process a photo in this browser.</noscript>
+  <p class="status" data-status role="status" aria-atomic="true"></p>
+  <div class="result jpeg-result" data-result hidden>
+    <p data-origin></p>
+    <h2 data-heading tabindex="-1">Original photo metadata</h2>
+    <dl data-fields></dl>
+    <p data-notes></p>
+    <button type="button" class="button" data-remove hidden>Remove EXIF from this photo</button>
+    <div class="copy-actions" data-copy hidden>
+      <a class="button" data-save download="photo-without-exif.jpg">Save JPEG copy</a>
+      <button class="button secondary" type="button" data-check-saved aria-describedby={'jpeg-check-hint-' + mode}>Check the saved copy</button>
+      <input type="file" data-saved-file accept="image/jpeg,.jpg,.jpeg" aria-label="Choose the saved JPEG" hidden />
+      <p class="hint" id={'jpeg-check-hint-' + mode}>Choose the downloaded JPEG from your device to read its metadata again.</p>
+      <p class="status" data-saved-status role="status" aria-atomic="true"></p>
+      <section class="result saved-report" data-saved-report hidden aria-labelledby={'jpeg-checked-heading-' + mode}>
+        <h3 id={'jpeg-checked-heading-' + mode} data-saved-heading tabindex="-1"></h3>
+        <p data-saved-name></p>
+        <dl data-saved-fields></dl>
+        <p data-saved-notes></p>
+      </section>
+    </div>
+  </div>
+</section>
+<script>
+  import {message} from '../lib/ui-language.mjs';
+  import { clearToolResult, reportToolResult } from '../lib/support.mjs';
+  import { toolRun } from '../lib/tool-run.mjs';
+  import { exampleJpeg, inspectJpeg, maxJpegBytes, removeExif, unsafeXmp, verifyExifCopy } from '../lib/exif.mjs';
+
+  type Metadata = ReturnType<typeof inspectJpeg>;
+  type Photo = { data: Uint8Array; name: string; image: Metadata };
+
+  async function readPhoto(selected: File) {
+    if (selected.size > maxJpegBytes) throw new Error('Choose a smaller JPEG. The limit is 25 MiB.');
+    return new Uint8Array(await selected.arrayBuffer());
+  }
+
+  function initialise(root: HTMLElement) {
+    const operation = toolRun();
+    const find = <T extends HTMLElement>(attr: string) => root.querySelector<T>(attr)!;
+    const file = find<HTMLInputElement>('[data-file]');
+    const sample = find<HTMLButtonElement>('[data-sample]');
+    const clear = find<HTMLButtonElement>('[data-clear]');
+    const result = find('[data-result]');
+    const heading = find('[data-heading]');
+    const fields = find('[data-fields]');
+    const notes = find('[data-notes]');
+    const origin = find('[data-origin]');
+    const status = find('[data-status]');
+    const remove = find<HTMLButtonElement>('[data-remove]');
+    const copy = find('[data-copy]');
+    const save = find<HTMLAnchorElement>('[data-save]');
+    const checkSaved = find<HTMLButtonElement>('[data-check-saved]');
+    const savedFile = find<HTMLInputElement>('[data-saved-file]');
+    const savedReport = find('[data-saved-report]');
+    const savedHeading = find('[data-saved-heading]');
+    const savedName = find('[data-saved-name]');
+    const savedFields = find('[data-saved-fields]');
+    const savedNotes = find('[data-saved-notes]');
+    const savedStatus = find('[data-saved-status]');
+    const removing = root.dataset.jpegTool === 'remove';
+    let active = 0;
+    let savedRead = 0;
+    let url: string | undefined;
+    let photo: Photo | undefined;
+
+    function reset() {
+      clearToolResult(root);
+      active++;
+      savedRead++;
+      savedFile.value = '';
+      savedReport.hidden = true;
+      savedFields.replaceChildren();
+      savedName.textContent = '';
+      savedHeading.textContent = '';
+      savedNotes.textContent = '';
+      savedStatus.textContent = '';
+      if (url) URL.revokeObjectURL(url);
+      url = undefined;
+      photo = undefined;
+      save.removeAttribute('href');
+      save.download = 'photo-without-exif.jpg';
+      copy.hidden = true;
+      remove.hidden = true;
+      remove.removeAttribute('aria-disabled');
+      remove.textContent = 'Remove EXIF from this photo';
+      result.hidden = true;
+      clear.hidden = true;
+      fields.replaceChildren();
+      origin.textContent = '';
+      notes.textContent = '';
+      notes.classList.remove('metadata-warning');
+      status.textContent = '';
+      file.removeAttribute('aria-invalid');
+      file.setAttribute('aria-describedby', 'jpeg-hint-' + root.dataset.jpegTool);
+    }
+
+    function addField(target: HTMLElement, label: string, value: string) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const description = document.createElement('dd');
+      description.textContent = value;
+      row.append(term, description);
+      target.append(row);
+    }
+
+    function showNotes(target: HTMLElement, messages: string[], other: string[], isCopy = false, coordinatesRemoved = false) {
+      const hasLocationContainer = other.some(kind => kind === 'XMP' || kind.startsWith('APP13'));
+      if (hasLocationContainer) {
+        // Once the coordinates are gone from XMP, the warning names what can still be there.
+        messages.unshift(isCopy
+          ? (coordinatesRemoved
+            ? 'Check before sharing. Place names and other location details may remain in XMP or IPTC metadata in this copy.'
+            : 'Check before sharing. GPS or other location details may remain in XMP or IPTC metadata in this copy.')
+          : 'GPS or other location details may also be stored in XMP or IPTC metadata.');
+      }
+      target.classList.toggle('metadata-warning', hasLocationContainer);
+      target.textContent = messages.join(' ');
+    }
+
+    function showPhotoMetadata(image: Metadata, target: HTMLElement, note: HTMLElement, countLabel: string, showDetails: boolean) {
+      const count = image.blocks.length;
+      addField(target, 'Dimensions', image.dimensions.width + ' × ' + image.dimensions.height + ' pixels');
+      addField(target, countLabel, String(count));
+      if (showDetails) {
+        image.blocks.forEach((block, index) => {
+          for (const [key, value] of block.fields) addField(target, count > 1 ? message(key) + ' (block ' + (index + 1) + ')' : message(key), value);
+        });
+      }
+      if (image.other.length) addField(target, 'Other metadata detected', image.other.join(', '));
+      const messages: string[] = [];
+      if (image.xmp.some(segment => segment.gps)) messages.push('GPS metadata found in XMP.');
+      if (image.xmp.some(segment => segment.unsupported)) messages.push(unsafeXmp);
+      if (image.blocks.some(block => block.unreadable))
+        messages.push('Some EXIF fields are damaged or use an unsupported layout.');
+      if (!count) messages.push('Other metadata may still identify the photo. This check looks for standard JPEG EXIF blocks.');
+      showNotes(note, messages, image.other);
+    }
+
+    async function inspectSavedFile(selected: File) {
+      const token = ++savedRead;
+      savedReport.hidden = true;
+      savedFields.replaceChildren();
+      savedStatus.textContent = 'Reading the selected JPEG…';
+      try {
+        const bytes = await readPhoto(selected);
+        if (token !== savedRead) return;
+        const image = inspectJpeg(bytes);
+        const count = image.blocks.length;
+        savedHeading.textContent = count === 1 ? '1 EXIF block found' : count ? count + ' EXIF blocks found' : 'No EXIF blocks found';
+        showPhotoMetadata(image, savedFields, savedNotes, 'EXIF blocks in selected file', true);
+      } catch (error) {
+        if (token !== savedRead) return;
+        savedHeading.textContent = 'Could not check this JPEG';
+        savedNotes.classList.remove('metadata-warning');
+        savedNotes.textContent = error instanceof Error ? error.message : 'Choose another JPEG to try again.';
+      }
+      savedStatus.textContent = '';
+      savedName.textContent = 'Selected file: ' + selected.name;
+      savedReport.hidden = false;
+      if (document.activeElement === checkSaved) savedHeading.focus();
+      else savedStatus.textContent = 'File check complete. ' + savedHeading.textContent + '.';
+    }
+
+    async function prepareCopy() {
+      const original = photo;
+      if (!original || remove.getAttribute('aria-disabled') === 'true') return;
+      operation.resume();
+      clearToolResult(root);
+      const token = active;
+      remove.setAttribute('aria-disabled', 'true');
+      status.textContent = 'Checking the new JPEG copy…';
+      try {
+        const blob = removeExif(original.data);
+        const verified = await verifyExifCopy(blob);
+        if (token !== active) return;
+        url = URL.createObjectURL(blob);
+        fields.replaceChildren();
+        heading.textContent = 'Verified JPEG copy';
+        origin.textContent = 'Original file: ' + original.name;
+        const count = original.image.blocks.length;
+        addField(fields, 'EXIF blocks in original', String(count));
+        addField(fields, 'EXIF blocks in verified copy', String(verified.blocks.length));
+        addField(fields, 'Copy dimensions', verified.dimensions.width + ' × ' + verified.dimensions.height + ' pixels');
+        if (verified.other.length) addField(fields, 'Other metadata in copy', verified.other.join(', '));
+        const coordinatesRemoved = original.image.xmp.some(segment => segment.gps);
+        const messages = [coordinatesRemoved
+          ? count ? 'EXIF and the GPS coordinates stored in XMP were removed. The image data and other metadata are preserved.'
+            : 'XMP GPS properties were removed. Image data was preserved.'
+          : 'Only EXIF was removed. The image data and other metadata are preserved.'];
+        if (original.image.blocks.some(block => block.unreadable || (block.orientation !== null && block.orientation !== 1)))
+          messages.push('The copy may display with a different rotation. Check its orientation before sharing.');
+        showNotes(notes, messages, verified.other, true, coordinatesRemoved);
+        save.download = (original.name.replace(/\.(jpeg|jpg)$/i, '') || 'photo') + '-without-exif.jpg';
+        save.href = url;
+        copy.hidden = false;
+        result.hidden = false;
+        status.textContent = !count ? 'XMP GPS properties were removed. Image data was preserved.'
+          : count === 1 ? 'Copy ready. 1 EXIF block removed.' : 'Copy ready. ' + count + ' EXIF blocks removed.';
+        if (document.activeElement === remove) heading.focus();
+        remove.hidden = true;
+        photo = undefined;
+        operation.success();
+      } catch (error) {
+        if (token !== active) return;
+        operation.error();
+        if (error instanceof Error && error.message === unsafeXmp) {
+          status.textContent = unsafeXmp;
+          remove.hidden = true;
+          result.hidden = false;
+          photo = undefined;
+          return;
+        }
+        status.textContent = 'Could not verify that the copy is free of EXIF. Try again or choose another JPEG.';
+        remove.textContent = 'Retry EXIF removal';
+        remove.removeAttribute('aria-disabled');
+        remove.hidden = false;
+        result.hidden = false;
+      }
+    }
+
+    async function process(selected?: File) {
+      reset();
+      const token = active;
+      clear.hidden = false;
+      status.textContent = 'Reading JPEG…';
+      operation.start();
+      try {
+        const data = selected ? await readPhoto(selected) : exampleJpeg();
+        if (token !== active) return;
+        const image = inspectJpeg(data);
+        const count = image.blocks.length;
+        const seen = count > 0 || image.xmp.some(segment => segment.gps);
+        heading.textContent = 'Original photo metadata';
+        origin.textContent = selected ? selected.name : 'Example photo · invented GPS coordinates';
+        showPhotoMetadata(image, fields, notes, 'EXIF blocks in original', !removing);
+        if (image.xmp.some(segment => segment.unsupported)) {
+          status.textContent = unsafeXmp;
+          result.hidden = false;
+          if (removing) operation.error();
+          else operation.success();
+          return;
+        }
+        if (!seen) {
+          status.textContent = 'Photo checked. No EXIF blocks found.';
+        } else {
+          photo = { data, image, name: selected?.name || 'example.jpg' };
+          if (!removing) {
+            remove.hidden = false;
+            if (!count) remove.textContent = 'Remove GPS from XMP';
+            status.textContent = count ? 'Photo checked. EXIF metadata found.' : 'GPS metadata found in XMP.';
+          }
+        }
+        if (removing && seen) {
+          await prepareCopy();
+          return;
+        }
+        result.hidden = false;
+        reportToolResult(root);
+        operation.success();
+      } catch (error) {
+        if (token !== active) return;
+        operation.error();
+        file.setAttribute('aria-invalid', 'true');
+        status.id = 'jpeg-error-' + root.dataset.jpegTool;
+        file.setAttribute('aria-describedby', 'jpeg-hint-' + root.dataset.jpegTool + ' ' + status.id);
+        status.textContent = error instanceof Error ? error.message : 'This photo could not be read. Choose another JPEG.';
+      }
+    }
+    file.addEventListener('change', () => {
+      if (file.files?.[0]) void process(file.files[0]);
+      else reset();
+    });
+    remove.addEventListener('click', () => void prepareCopy());
+    checkSaved.addEventListener('click', () => {
+      checkSaved.focus();
+      savedFile.value = '';
+      savedFile.click();
+    });
+    savedFile.addEventListener('change', () => {
+      const selected = savedFile.files?.[0];
+      if (selected) void inspectSavedFile(selected);
+    });
+    sample.addEventListener('click', () => { file.value = ''; void process(); });
+    clear.addEventListener('click', () => { file.value = ''; reset(); file.focus(); status.textContent = 'Photo cleared.'; });
+  }
+  document.querySelectorAll<HTMLElement>('[data-jpeg-tool]').forEach(initialise);
+</script>
+<style>
+  .jpeg-workspace { min-inline-size: 0; }
+  .file-field label { display: block; font-weight: 700; }
+  .file-field .hint { margin: .3rem 0 .75rem; }
+  .file-field input { display: block; box-sizing: border-box; max-width: 100%; width: 100%; min-width: 0; font: inherit; padding: .55rem; border: 1px solid currentColor; border-radius: .45rem; background: transparent; color: inherit; }
+  .file-field input::file-selector-button { font: inherit; min-height: 44px; padding-inline: .8rem; border: 1px solid currentColor; border-radius: .25rem; background: transparent; color: inherit; cursor: pointer; }
+  .jpeg-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }
+  .jpeg-workspace [hidden] { display: none !important; }
+  .jpeg-workspace p { overflow-wrap: anywhere; }
+  .jpeg-workspace .status:empty { margin: 0; }
+  .jpeg-result { min-width: 0; }
+  .jpeg-result h2 { margin-block: .35rem .7rem; }
+  .metadata-warning { padding: .7rem 1rem; border-inline-start: .25rem solid currentColor; }
+  .jpeg-result [data-notes]:empty { display: none; }
+  .jpeg-result dl { margin-block: .7rem; }
+  .jpeg-result dl :global(div) { display: flex; flex-wrap: wrap; gap: .25rem .7rem; padding-block: .4rem; border-block-end: 1px solid currentColor; }
+  .jpeg-result dl :global(dt) { flex: 1 1 9rem; font-weight: 650; }
+  .jpeg-result dl :global(dd) { flex: 1.5 1 10rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .copy-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+  .copy-actions > p, .saved-report { flex-basis: 100%; margin: 0; }
+  .copy-actions .status:empty, .saved-report p:empty, .saved-report dl:empty { display: none; }
+  .saved-report { min-inline-size: 0; }
+  .saved-report h3 { margin: 0; }
+</style>

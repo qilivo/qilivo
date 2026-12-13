@@ -1,0 +1,7 @@
+---
+import TablesTool from './TablesTool.astro';
+import DesignTool from './DesignTool.astro';
+import WordCompare from './WordCompare.astro';
+const {rank} = Astro.props;
+---
+{rank === 60 ? <WordCompare/> : rank === 17 || rank === 58 ? <DesignTool rank={rank}/> : <TablesTool rank={rank}/>}

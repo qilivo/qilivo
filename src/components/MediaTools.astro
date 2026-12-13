@@ -1,0 +1,80 @@
+---
+import { mediaOptions } from '../lib/media-options';
+interface Props {rank:number}
+const {rank} = Astro.props;
+const config = mediaOptions[rank];
+const isAudio = rank === 32 || rank === 55;
+const limit = rank===39 || rank===9 ? '' : isAudio ? ' Up to 32 MiB per audio file.' :
+  rank===51 ? ' Up to 32 MiB per file.' : ' Up to 32 MiB per file and 50 megapixels.';
+---
+<form class="media-tool" data-media-tool={rank}>
+  <label><span>{config.multi ? 'Choose files' : 'Choose a file'}</span>
+    <input name="files" type="file" accept={config.accept} multiple={config.multi} aria-describedby="media-formats" />
+  </label>
+  <p class="hint" id="media-formats">{config.formats}.{limit}{config.multi && ' Up to 8 files, 64 MiB combined.'}</p>
+  <button type="button" class="button secondary" data-media-example>Try an example</button>
+  <ol data-media-order hidden aria-label="File order"></ol>
+  <div class="media-fields">
+    {(rank===5 || rank===9) && <label>Output width (px)<input name="width" type="number" min="1" max="16384" value="512" required /></label>}
+    {rank===5 && <><label class="inline"><input name="proportional" type="checkbox" checked /> Keep proportions</label><label>Output height (px)<input type="number" name="height" min="1" max="16384" value="512" disabled required /></label></>}
+    {[20,21,49].includes(rank) && <label>Quality (1–100)<input name="quality" type="number" min="1" max="100" value="80" required /></label>}
+    {[20,21,52].includes(rank) && <label>Background colour<input name="background" type="color" value="#ffffff" /></label>}
+    {rank===22 && <>
+      <label>Watermark text<input name="caption" type="text" maxlength="160" value="Qilivo" /></label>
+      <label>Logo in place of text (optional)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+      <label>Margin (px)<input name="margin" type="number" min="0" max="1024" value="4" required /></label>
+      <label>Opacity (%)<input name="opacity" type="number" min="1" max="100" value="85" required /></label>
+    </>}
+    {[34,51].includes(rank) && <label>Number of colours<input name="colors" type="number" min="2" max="16" value="6" required /></label>}
+    {rank===52 && <>
+      <label>Layout<select name="direction"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select></label>
+      <label>Common edge (px)<input name="edge" type="number" min="1" max="4096" value="256" required /></label>
+      <label>Gap (px)<input name="gap" type="number" min="0" max="512" value="8" required /></label>
+    </>}
+    {rank===32 && <label>Crossfade (seconds)<input name="fade" type="number" min="0" max="10" step=".01" value="0" required /></label>}
+    {rank===55 && <>
+      <label>Silence threshold (dBFS)<input name="threshold" type="number" min="-90" max="0" value="-40" required /></label>
+      <label>Minimum pause (seconds)<input name="minimum" type="number" min=".05" max="60" step=".01" value=".25" required /></label>
+    </>}
+  </div>
+  <div class="actions"><button type="submit" class="button" data-media-run>{config.action}</button><button type="button" class="button secondary" data-media-cancel hidden>Cancel</button></div>
+  <p role="status" class="status" data-media-status></p>
+  {rank===55 && <fieldset data-pauses hidden><legend>Choose pauses to remove</legend>
+    <audio controls aria-label="Listen to the original audio"></audio><div data-intervals></div>
+    <button type="button" class="button" data-cut>Export selected cuts</button>
+  </fieldset>}
+  <div class="media-results" data-media-results></div>
+</form>
+<script>
+  import { initialiseMedia } from '../lib/media-ui';
+  document.querySelectorAll<HTMLFormElement>('[data-media-tool]').forEach(initialiseMedia);
+</script>
+<style>
+  form, label, .media-fields { display: grid; gap: .45rem; min-width: 0; }
+  form { gap: .9rem; }
+  .media-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+  .media-fields:empty { display: none; }
+  label,legend { font-weight: 650; overflow-wrap:anywhere; }
+  input,select { min-width:0; width:100%; max-width:100%; min-height:2.75rem; padding:.45rem .62rem; border:1px solid #778078; border-radius:.4rem; font:inherit; color:var(--ink); background:var(--surface); }
+  input[type="color"] { max-width:5rem; }
+  .inline,.media-tool :global([data-intervals] label) { display:flex; align-items:center; gap:.6rem; }
+  input[type="checkbox"], .media-tool :global([data-intervals] input) { width:1.2rem; min-height:1.2rem; flex:none; }
+  button { justify-self:start; }
+  .actions, .media-tool :global(.file-order-actions) { display:flex; flex-wrap:wrap; gap:.5rem; }
+  [hidden] { display:none !important; }
+  ol { padding-left:1.5rem; } li, .media-tool :global(li) { overflow-wrap:anywhere; }
+  .media-tool :global(.file-order-actions button) { background:var(--surface); color:var(--ink); min-height:2rem; border:1px solid #909a92; border-radius:.3rem; padding:.2rem .5rem; }
+  .media-tool :global(.output-card) { padding-block:1rem; border-top:1px solid var(--rule); overflow-wrap:anywhere; }
+  .media-tool :global(.media-preview) { display:flex; flex-wrap:wrap; gap:.8rem; margin-block:.6rem; }
+  .media-tool :global(figure) { max-width:100%; margin:0; }
+  .media-tool :global(img),.media-tool :global(video) { display:block; max-width:100%; width:auto; max-height:12rem; border-radius:.4rem; }
+  .media-tool :global(audio) { display:block; width:100%; max-width:24rem; margin:.5rem 0; }
+  .media-tool :global(figcaption),.media-tool :global(.output-card p) { color:var(--muted); margin-block:.35rem .65rem; }
+  .media-tool :global(.full-preview) { overflow:auto; max-width:min(100%,24rem); max-height:18rem; margin-block:.4rem; }
+  .media-tool :global(.full-preview img) { max-height:none; max-width:none; }
+  .media-tool :global(summary) { cursor:pointer; text-decoration:underline; }
+  .media-tool :global(.palette) { display:flex; flex-wrap:wrap; gap:.6rem; padding:0; list-style:none; }
+  .media-tool :global(.palette li) { display:flex; align-items:center; gap:.35rem; }
+  .media-tool :global(.swatch) { display:inline-block; width:1.2rem; height:1.2rem; border:1px solid #777; }
+  fieldset { min-width:0; } .media-tool :global([data-intervals] label) { min-height:2.25rem; }
+</style>

@@ -1,0 +1,59 @@
+---
+import '@fontsource-variable/dm-sans/wght.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '../styles/global.css';
+import '../styles/typography.css';
+import Brand from '../components/Brand.astro';
+import Icon from '../components/Icon.astro';
+const {title, description, noindex = false} = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const home = Astro.url.pathname === '/';
+const card = home || noindex ? 'home' : Astro.url.pathname.replace(/^\/|\/$/g,'');
+const socialImage = new URL('/share-cards/'+card+'.png',Astro.site);
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title><meta name="description" content={description} />
+  <meta name="theme-color" content="#f9f8f3" />
+  {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+  <meta property="og:title" content={title} /><meta property="og:description" content={description} />
+  <meta property="og:type" content="website" /><meta property="og:site_name" content="Qilivo" />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={socialImage} /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={home || noindex ? 'Qilivo — Free Tools for Everyone.' : title} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
+</head>
+<body>
+<a class="skip" href="#main" tabindex="0">Skip to content</a>
+<header class="mast"><div class="wrap mast-inner">
+  <Brand />
+  <nav aria-label="Main">
+    <a href={home ? '#tools' : '/#tools'}>Tools</a>
+    <a href="/about/" aria-current={Astro.url.pathname === '/about/' ? 'page' : undefined}>About</a>
+    <a href="/about/#source" class="source-link"><Icon name="code" size={17}/> Source code</a>
+    <a href="/support/" class="support-link" aria-current={Astro.url.pathname === '/support/' ? 'page' : undefined}>
+      <Icon name="heart" size={18}/> Support Qilivo
+    </a>
+  </nav>
+</div></header>
+<main id="main" tabindex="-1"><slot /></main>
+<footer class="footer"><div class="wrap footer-inner">
+  <Brand footer/>
+  <nav aria-label="Footer">
+    <a href="/about/#privacy">Privacy</a>
+    <a href="/about/#source">Source code</a>
+    <a href="/contact/" aria-current={Astro.url.pathname === '/contact/' ? 'page' : undefined}>Contact</a>
+    <a href="/support/"><Icon name="heart" size={16}/> Support Qilivo</a>
+  </nav>
+</div></footer>
+<script>
+  import '../lib/site-metrics';
+</script>
+</body></html>

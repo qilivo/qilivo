@@ -1,0 +1,126 @@
+---
+import { convertUnit, measurements } from '../lib/unit-converter';
+const initial = measurements[0];
+const value = '1';
+const destination = initial.units.find(unit => unit.id === initial.to)!;
+const initialResult = convertUnit(value, initial.id, initial.from, initial.to) + ' ' + destination.symbol;
+---
+<form class="tool-form converter" aria-label="Convert measurement units" data-unit-converter>
+  <fieldset disabled>
+    <legend class="sr-only">Conversion settings</legend>
+    <div class="field">
+      <label for="unit-category">Measurement</label>
+      <select id="unit-category">
+        {measurements.map(group => <option value={group.id} selected={group.id === initial.id}>{group.label}</option>)}
+      </select>
+    </div>
+    <div class="field">
+      <label for="unit-value">Value</label>
+      <input id="unit-value" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" value={value} aria-describedby="unit-hint" />
+      <p class="hint" id="unit-hint">Use the decimal separator for this language or a decimal point. Scientific notation such as 2e-3 also works.</p>
+    </div>
+    <div class="unit-pair">
+      <div class="field">
+        <label for="unit-from">From</label>
+        <select id="unit-from">
+          {initial.units.map(unit => <option value={unit.id} selected={unit.id === initial.from}>{unit.label}</option>)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="unit-to">To</label>
+        <select id="unit-to">
+          {initial.units.map(unit => <option value={unit.id} selected={unit.id === initial.to}>{unit.label}</option>)}
+        </select>
+      </div>
+    </div>
+    <button class="button secondary" type="button" data-swap>Swap units</button>
+  </fieldset>
+  <div class="conversion-report" role="status" aria-atomic="true">
+    <div data-result-panel>
+      <h2>Result</h2>
+      <span class="converted-value" data-conversion-result>{initialResult}</span>
+      <p class="hint">Up to 12 significant digits.</p>
+    </div>
+    <p class="conversion-error" id="unit-error" hidden></p>
+  </div>
+</form>
+
+<script>
+  import { convertUnit, measurements } from '../lib/unit-converter';
+  import { clearToolResult, reportToolResult } from '../lib/support.mjs';
+  import { liveToolRun } from '../lib/tool-run.mjs';
+  const form = document.querySelector<HTMLFormElement>('[data-unit-converter]');
+  if (form) {
+    const conversion = liveToolRun();
+    const decimal=new Intl.NumberFormat(document.documentElement.lang).formatToParts(1.5).find(part=>part.type==='decimal')?.value||'.';
+    const category = form.querySelector<HTMLSelectElement>('#unit-category')!;
+    const value = form.querySelector<HTMLInputElement>('#unit-value')!;
+    const from = form.querySelector<HTMLSelectElement>('#unit-from')!;
+    const to = form.querySelector<HTMLSelectElement>('#unit-to')!;
+    const result = form.querySelector<HTMLElement>('[data-conversion-result]')!;
+    const panel = form.querySelector<HTMLElement>('[data-result-panel]')!;
+    const error = form.querySelector<HTMLElement>('#unit-error')!;
+
+    function updateResult(action?: Event) {
+      try {
+        const group = measurements.find(item => item.id === category.value)!;
+        const input=value.value.replace(/[०-९]/g,digit=>String(digit.charCodeAt(0)-0x966)).replace(decimal,'.');
+        const converted = convertUnit(input, group.id, from.value, to.value);
+        const destination = group.units.find(unit => unit.id === to.value)!;
+        error.hidden = true;
+        error.textContent = '';
+        value.removeAttribute('aria-invalid');
+        value.setAttribute('aria-describedby', 'unit-hint');
+        result.textContent = converted.replace('.',decimal) + ' ' + destination.symbol;
+        panel.hidden = false;
+        if (action) reportToolResult(form);
+      } catch (cause) {
+        clearToolResult(form);
+        panel.hidden = true;
+        result.textContent = '';
+        value.setAttribute('aria-invalid', 'true');
+        value.setAttribute('aria-describedby', 'unit-hint unit-error');
+        error.textContent = cause instanceof Error ? cause.message : 'Check the value and try again.';
+        error.hidden = false;
+      }
+      if (action) conversion(!panel.hidden, action.type !== 'input');
+    }
+
+    function changeMeasurement(action?: Event) {
+      const group = measurements.find(item => item.id === category.value)!;
+      for (const select of [from, to]) {
+        select.replaceChildren(...group.units.map(unit => new Option(unit.label, unit.id)));
+        select.value = select === from ? group.from : group.to;
+      }
+      updateResult(action);
+    }
+
+    category.addEventListener('change', changeMeasurement);
+    value.addEventListener('input', updateResult);
+    from.addEventListener('change', updateResult);
+    to.addEventListener('change', updateResult);
+    form.querySelector('[data-swap]')!.addEventListener('click', event => {
+      const previous = from.value;
+      from.value = to.value;
+      to.value = previous;
+      updateResult(event);
+    });
+    form.addEventListener('submit', event => { event.preventDefault(); updateResult(event); });
+    form.querySelector('fieldset')!.disabled = false;
+    changeMeasurement();
+  }
+</script>
+
+<style>
+  fieldset { display: grid; gap: 1.1rem; border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+  .field { display: grid; gap: .35rem; }
+  .field label { font-weight: 650; }
+  select, input { font: inherit; width: 100%; min-width: 0; min-height: 2.85rem; padding: .55rem .65rem; border: 1px solid #767b74; border-radius: .5rem; background: var(--surface); color: var(--ink); }
+  .unit-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+  .button { justify-self: start; }
+  .conversion-report { margin-top: 1.25rem; padding: 1rem; border-radius: .6rem; background: #eaf0e4; overflow-wrap: anywhere; }
+  .conversion-report h2 { font: inherit; font-weight: 650; }
+  .converted-value { display: block; margin-block: .15rem; color: var(--green-dark); font-size: clamp(1.55rem, 4vw, 2.35rem); font-weight: 650; line-height: 1.25; }
+  .conversion-error { color: #87261f; font-weight: 650; }
+  input[aria-invalid="true"] { border: 2px solid #a52725; }
+</style>

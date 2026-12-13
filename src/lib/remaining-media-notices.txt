@@ -1,0 +1,57 @@
+Qilivo media components and corresponding upstream sources
+
+Files under /remaining-media-licenses/ reproduce upstream copyright notices, licenses and patent notices. These components retain their respective licenses. Qilivo's asset preparation steps are in scripts/remaining-media-assets.mjs and scripts/remaining-media-model.py.
+
+FFmpeg.wasm and FFmpeg
+@ffmpeg/ffmpeg 0.12.15 (MIT), @ffmpeg/core 0.12.10 (GPL-2.0-or-later), unmodified single-threaded core built with FFmpeg n5.1.4. The wrapper and core source/build recipe are at release v12.15. Its Dockerfile identifies the source versions and Emscripten build environment, and the build directory contains the patches and compiler flags.
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/71aa99d37c02a7b4c435275ca9ef50e612f6efa1
+https://github.com/ffmpegwasm/ffmpeg.wasm/blob/71aa99d37c02a7b4c435275ca9ef50e612f6efa1/Dockerfile
+https://github.com/FFmpeg/FFmpeg/tree/n5.1.4
+License texts: /remaining-media-licenses/FFmpeg-COPYING.GPLv2.txt and /remaining-media-licenses/FFmpeg.wasm-LICENSE.txt
+
+FFmpeg core build dependencies, as declared in the pinned Dockerfile
+x264: https://github.com/ffmpegwasm/x264/tree/4-cores
+x265: https://github.com/ffmpegwasm/x265/tree/3.4
+libvpx: https://github.com/ffmpegwasm/libvpx/tree/v1.13.1
+LAME: https://github.com/ffmpegwasm/lame/tree/master
+Ogg: https://github.com/ffmpegwasm/Ogg/tree/v1.3.4
+Theora: https://github.com/ffmpegwasm/theora/tree/v1.1.1
+Opus: https://github.com/ffmpegwasm/opus/tree/v1.3.1
+Vorbis: https://github.com/ffmpegwasm/vorbis/tree/v1.3.3
+zlib: https://github.com/ffmpegwasm/zlib/tree/v1.2.11
+libwebp: https://github.com/ffmpegwasm/libwebp/tree/v1.3.2
+FreeType: https://github.com/ffmpegwasm/freetype2/tree/VER-2-10-4
+FriBidi: https://github.com/fribidi/fribidi/tree/v1.0.9
+HarfBuzz: https://github.com/harfbuzz/harfbuzz/tree/5.2.0
+libass: https://github.com/libass/libass/tree/0.15.0
+zimg: https://github.com/sekrit-twc/zimg/tree/release-3.0.5
+
+LibRaw-Wasm
+libraw-wasm 1.6.0. Author ybouane, contributors BeseBarni, lexluthor0304, gwennlbh and hrueger. The package declares the ISC license. The wrapper and WASM are distributed unmodified.
+https://github.com/ybouane/LibRaw-Wasm/tree/32fd36a9883a10c1632bc20073f1ea88cc60487a
+ISC license: Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+LibRaw 0.22.1 (CDDL-1.0 or LGPL-2.1) and Little CMS 2.19.1 (MIT) are identified by compileLibraw.sh in the wrapper release.
+https://github.com/LibRaw/LibRaw/tree/0.22.1
+https://github.com/mm2/Little-CMS/tree/lcms2.19.1
+License texts: /remaining-media-licenses/LibRaw-LICENSE.CDDL.txt, /remaining-media-licenses/LibRaw-LICENSE.LGPL.txt, /remaining-media-licenses/LibRaw-COPYRIGHT.txt and /remaining-media-licenses/LittleCMS-LICENSE.txt
+
+Vosk Browser
+vosk-browser 0.0.8 (Apache-2.0). Copyright 2020–2022 Ciaran O'Reilly. See the full notice for Vosk API, the Kaldi components, WASM bindings and other third-party authors.
+https://github.com/ccoreilly/vosk-browser/tree/adf09505c686e1be31dd3bcf1e1ab7604c27b4b9
+Qilivo's build moves the embedded worker into a same-origin JavaScript file, uses in-memory model storage, and releases a partially initialized model safely. The recognizer and model weights are unchanged.
+License and upstream notice: /remaining-media-licenses/VoskBrowser-COPYING.txt and /remaining-media-licenses/VoskBrowser-NOTICE.txt
+
+U²-NetP, Vosk US English and ONNX Runtime
+Model sources, licensing and checksums are in /remaining-media-models/NOTICE.txt. ONNX Runtime Web build 1.31.0-dev.20260914-8d85527a0 (MIT), copyright Microsoft Corporation and contributors. Used as a separate single-thread WASM worker.
+https://github.com/microsoft/onnxruntime/tree/8d85527a010e294a26b274749f74294b2a32cec5
+License and third-party notices: /remaining-media-licenses/ONNX-Runtime-LICENSE.txt and /remaining-media-licenses/ONNX-Runtime-ThirdPartyNotices.txt
+
+Liberation Sans
+The caption engine uses LiberationSans-Regular.ttf packaged in pdfjs-dist. The font's complete copyright and licensing terms are at /remaining-media-assets/LICENSE_LIBERATION.
+
+QR codes and ZIP archives
+qrcode 1.5.4 (MIT), jsQR 1.4.0 (Apache-2.0), fflate 0.8.4 (MIT). Package license texts are distributed in /remaining-media-assets/.
+https://github.com/soldair/node-qrcode
+https://github.com/cozmo/jsQR
+https://github.com/101arrowz/fflate

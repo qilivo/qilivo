@@ -1,0 +1,234 @@
+<section class="tool-form json-diff" aria-label="Compare JSON documents" data-json-diff>
+  <p class="intro">Object keys can appear in any order. Arrays are compared by position.</p>
+  <p class="hint" id="json-limits">Up to 200,000 characters per box and 100 nested levels. Each object key must be unique.</p>
+  <div class="json-errors" data-errors hidden tabindex="-1" role="region" aria-labelledby="json-error-heading">
+    <h2 id="json-error-heading">Check your JSON</h2>
+    <ul></ul>
+  </div>
+  <button class="button secondary json-example" type="button" data-example>Try an example</button>
+  <div class="json-inputs">
+    <div class="field">
+      <label for="json-original">Original JSON</label>
+      <textarea id="json-original" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="json-limits json-original-error"></textarea>
+      <p id="json-original-error" class="json-field-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="json-updated">Updated JSON</label>
+      <textarea id="json-updated" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="json-limits json-updated-error"></textarea>
+      <p id="json-updated-error" class="json-field-error" hidden></p>
+    </div>
+  </div>
+  <button class="button" type="button" data-compare>Compare JSON</button>
+  <p class="status json-status" role="status" data-status tabindex="-1"></p>
+  <div class="result json-report" data-result hidden>
+    <h2>Differences</h2>
+    <p class="hint">Paths start at the document root. Long paths are shortened. Open a shortened value to read it in full.</p>
+    <ol class="json-changes" data-changes></ol>
+  </div>
+</section>
+
+<script>
+  import { compareInputs, maxChangesShown, maxCharacters } from '../lib/json-diff';
+  import {message} from '../lib/ui-language.mjs';
+  import { clearToolResult, reportToolResult } from '../lib/support.mjs';
+  import { toolRun } from '../lib/tool-run.mjs';
+
+  const tool = document.querySelector<HTMLElement>('[data-json-diff]');
+  if (tool) {
+    const operation = toolRun();
+    const original = tool.querySelector<HTMLTextAreaElement>('#json-original')!;
+    const updated = tool.querySelector<HTMLTextAreaElement>('#json-updated')!;
+    const summary = tool.querySelector<HTMLElement>('[data-errors]')!;
+    const status = tool.querySelector<HTMLElement>('[data-status]')!;
+    const result = tool.querySelector<HTMLElement>('[data-result]')!;
+    const list = tool.querySelector<HTMLOListElement>('[data-changes]')!;
+    const example = tool.querySelector<HTMLButtonElement>('[data-example]')!;
+    let latestComparison = 0;
+    let worker: Worker | undefined;
+    let pending: [string, string] | undefined;
+    function clearErrors() {
+      summary.hidden = true;
+      summary.querySelector('ul')!.replaceChildren();
+      for (const field of [original, updated]) {
+        field.removeAttribute('aria-invalid');
+        const error = document.getElementById(field.id + '-error')!;
+        error.hidden = true;
+        error.textContent = '';
+      }
+    }
+    function resetResult() {
+      clearToolResult(tool);
+      latestComparison++;
+      pending = undefined;
+      clearErrors();
+      result.hidden = true;
+      status.textContent = '';
+      list.replaceChildren();
+      example.hidden = !!(original.value || updated.value);
+    }
+    function showError(field: HTMLTextAreaElement, message: string) {
+      field.setAttribute('aria-invalid', 'true');
+      const error = document.getElementById(field.id + '-error')!;
+      error.textContent = message;
+      error.hidden = false;
+      const link = document.createElement('a');
+      link.href = '#' + field.id;
+      link.textContent = field.labels![0].textContent + ' — ' + message;
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        field.focus();
+      });
+      const item = document.createElement('li');
+      item.append(link);
+      summary.querySelector('ul')!.append(item);
+    }
+    function focusOutcome(element: HTMLElement) {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    function valuePreview(value: string, highlight?: number) {
+      const preview = document.createElement('span');
+      preview.dataset.preview = '';
+      if (highlight === undefined) {
+        preview.textContent = value;
+      } else {
+        const mark = document.createElement('mark');
+        const character = String.fromCodePoint(value.codePointAt(highlight)!);
+        mark.textContent = character;
+        preview.append(value.slice(0, highlight), mark, value.slice(highlight + character.length));
+      }
+      return preview;
+    }
+    function fullValue(text: string, label: string) {
+      const details = document.createElement('details');
+      details.dataset.fullValue = '';
+      const toggle = document.createElement('summary');
+      toggle.textContent = 'Show full value';
+      toggle.setAttribute('aria-label', 'Show full value, ' + label);
+      const content = document.createElement('pre');
+      content.dataset.fullText = '';
+      content.tabIndex = 0;
+      content.setAttribute('role', 'region');
+      content.setAttribute('aria-label', 'Full value, ' + label);
+      details.append(toggle, content);
+      details.addEventListener('toggle', () => {
+        content.textContent = details.open ? text : '';
+        toggle.textContent = details.open ? 'Hide full value' : 'Show full value';
+        toggle.setAttribute('aria-label', toggle.textContent + ', ' + label);
+      });
+      return details;
+    }
+    function showComparison(comparison: ReturnType<typeof compareInputs>) {
+      if (!comparison.ok) {
+        comparison.errors.forEach((message, index) => showError(index === 0 ? original : updated, message));
+        summary.hidden = false;
+        status.textContent = '';
+        focusOutcome(summary);
+        operation.error();
+        return;
+      }
+      const { changes, total } = comparison;
+      const count = total.toLocaleString(document.documentElement.lang);
+      status.textContent = !total ? 'The JSON values match.' : (
+        total > maxChangesShown ? `${count} differences found. Showing the first ${maxChangesShown}.` :
+        total === 1 ? '1 difference found.' : `${count} differences found.`
+      );
+      for (const change of changes) {
+        const item = document.createElement('li');
+        const kind = document.createElement('strong');
+        kind.textContent = {Added:message('Added'),Removed:message('Removed'),Changed:message('Changed')}[change.kind];
+        const path = document.createElement('code');
+        path.textContent = change.path || 'Whole document';
+        item.append(kind, ' ', path);
+        const values = document.createElement('dl');
+        for (const [side, label] of [['before', message('Before')], ['after', message('After')]] as const) {
+          const value = change[side];
+          if (value === undefined) continue;
+          const term = document.createElement('dt');
+          term.textContent = label;
+          const content = document.createElement('dd');
+          content.append(valuePreview(value, change.highlight?.[side]));
+          const full = change.full?.[side];
+          if (full !== undefined) content.append(fullValue(full, label + ' at ' + (change.path || 'document root')));
+          values.append(term, content);
+        }
+        item.append(values);
+        list.append(item);
+      }
+      result.hidden = !total;
+      reportToolResult(tool);
+      focusOutcome(status);
+      operation.success();
+    }
+    function compare() {
+      if (pending) return;
+      resetResult();
+      operation.start();
+      // Very large pastes only need the first over-limit character to explain the error.
+      const inputs: [string, string] = [original.value.slice(0, maxCharacters + 1), updated.value.slice(0, maxCharacters + 1)];
+      if (worker && inputs[0].length + inputs[1].length > 32_000) {
+        status.textContent = 'Comparing JSON…';
+        pending = inputs;
+        worker.postMessage({ id: latestComparison, inputs });
+      } else {
+        showComparison(compareInputs(inputs));
+      }
+    }
+    try {
+      worker = new Worker(new URL('../lib/json-diff.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({data}) => {
+        if (data.id === latestComparison) {
+          pending = undefined;
+          showComparison(data.result);
+        }
+      };
+      worker.onerror = () => {
+        worker?.terminate();
+        worker = undefined;
+        if (pending) showComparison(compareInputs(pending));
+        pending = undefined;
+      };
+    } catch {
+      // The same bounded comparison also works when workers are unavailable.
+    }
+    for (const field of [original, updated]) field.addEventListener('input', resetResult);
+    tool.querySelector('[data-compare]')!.addEventListener('click', compare);
+    example.addEventListener('click', () => {
+      if (original.value || updated.value) return;
+      original.value = '{\n  "title": "Field notes",\n  "revision": 1\n}';
+      updated.value = '{\n  "title": "Field notes",\n  "revision": 2,\n  "published": true\n}';
+      compare();
+    });
+    resetResult();
+  }
+</script>
+
+<style>
+  .json-diff { min-width: 0; }
+  .json-diff [hidden] { display: none !important; }
+  .intro { margin-block: 0 .45rem; }
+  .json-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr)); gap: 1rem; margin-block: 1.3rem; }
+  .json-inputs .field { display: grid; align-content: start; gap: .45rem; min-width: 0; }
+  .json-inputs label { font-weight: 650; }
+  textarea { box-sizing: border-box; width: 100%; min-width: 0; padding: .85rem; resize: vertical; border: 1px solid #767b74; border-radius: .5rem; background: #fff; color: #202621; font: 1rem/1.5 'IBM Plex Mono', ui-monospace, monospace; }
+  textarea[aria-invalid="true"] { border: 2px solid #a52725; }
+  .json-example { margin-block-start: .75rem; }
+  .json-status, .json-errors { scroll-margin-block-start: 1.5rem; }
+  .json-status:not(:empty) { margin-block: 1rem; font-weight: 650; }
+  .json-status:empty { margin: 0; padding: 0; }
+  .json-errors { margin-block: 1rem; padding: .9rem 1rem; border-inline-start: 4px solid #a52725; }
+  .json-errors h2, .json-report h2 { font-size: 1.25rem; margin-block: 0 .4rem; }
+  .json-errors ul { padding-inline-start: 1.2rem; margin: 0; }
+  .json-errors a { text-decoration: underline; }
+  .json-field-error { color: #94231f; font-weight: 650; margin: 0; }
+  .json-report { min-width: 0; margin-block-start: 1.2rem; }
+  .json-changes { margin: 0; padding: 0; list-style: none; }
+  .json-changes :global(li) { padding-block: .8rem; border-top: 1px solid #bfc5be; overflow-wrap: anywhere; }
+  .json-changes :global(code), .json-changes :global(dd) { white-space: pre-wrap; overflow-wrap: anywhere; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .json-changes :global(dl) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .8rem; margin: .4rem 0 0; }
+  .json-changes :global(dt), .json-changes :global(dd) { margin: 0; }
+  .json-changes :global(dt) { font-weight: 650; }
+  .json-changes :global(mark) { color: inherit; background: #f7e5a8; text-decoration: underline; }
+  .json-changes :global(summary) { width: fit-content; max-width: 100%; min-block-size: 44px; padding-block: .55rem; cursor: pointer; font-family: 'DM Sans Variable', system-ui, sans-serif; text-decoration: underline; }
+  .json-changes :global([data-full-text]) { max-block-size: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0 .75rem; padding: .65rem; border: 1px solid #bfc5be; border-radius: .35rem; font: inherit; }
+</style>

@@ -1,0 +1,55 @@
+---
+import { textTools } from '../lib/text-definitions';
+interface Props { rank:number }
+const {rank} = Astro.props;
+const tool = textTools[rank];
+---
+<section class="text-tools tool-form" data-text-rank={rank} aria-label="Tool workspace">
+  <p class="hint">{tool.hint}</p>
+  {rank === 15 && <p class="hint">Wordlist by the Electronic Frontier Foundation and Joseph Bonneau, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="https://www.eff.org/dice">About the EFF wordlist</a></p>}
+  <form autocomplete="off">
+    {tool.fields.map(field => <div class:list={['text-field',{'check-field':field.kind === 'checkbox'}]}>
+      {field.kind !== 'checkbox' && <label for={'text-' + field.key}>{field.label}</label>}
+      {field.kind === 'textarea' ? <textarea id={'text-' + field.key} data-key={field.key} rows={rank === 47 ? 4 : 6} spellcheck="false" autocapitalize="off" maxlength={field.max} required={!field.optional}></textarea>
+       : field.kind === 'select' ? <select id={'text-' + field.key} data-key={field.key}>{field.values!.map((v,i) => <option value={v}>{field.labels?.[i] ?? v}</option>)}</select>
+       : field.kind === 'checkbox' ? <label><input type="checkbox" id={'text-' + field.key} data-key={field.key} checked={field.checked}/>{field.label}</label>
+       : <input type={field.kind} id={'text-' + field.key} data-key={field.key} value={field.value} required={!field.optional} min={field.min} max={field.kind === 'number' ? field.max : undefined} maxlength={field.kind === 'text' || field.kind === 'password' ? field.max : undefined} accept={field.kind === 'file' ? '.pem,.der,.crt,.cer,application/pkix-cert' : undefined} spellcheck="false" autocomplete={field.kind === 'password' ? 'new-password' : 'off'} />}
+    </div>)}
+    <div class="text-actions">
+      <button class="button" type="submit" data-run disabled>{tool.action}</button>
+      {tool.example && <button class="button secondary" type="button" data-example-values={JSON.stringify(tool.example)}>Try an example</button>}
+      <button class="button secondary" type="button" data-cancel hidden>Cancel</button>
+      <button class="button secondary" type="button" data-clear hidden>Clear</button>
+    </div>
+  </form>
+  <p role="status" data-text-status aria-atomic="true"></p>
+  <div data-pii-panel hidden>
+    <fieldset><legend>Choose what to redact</legend><div data-pii-list></div></fieldset>
+    <button type="button" class="button" data-apply>Apply selected redactions</button>
+  </div>
+  <section class="result" data-text-result hidden aria-labelledby="text-result-title">
+    <h2 tabindex="-1" id="text-result-title">Result</h2>
+    <pre data-output></pre>
+    {tool.filename && <a class="button secondary" data-download download={tool.filename}>Download result</a>}
+  </section>
+</section>
+<script>
+  import { attachTextTool } from '../lib/text-ui';
+  document.querySelectorAll<HTMLElement>('[data-text-rank]').forEach(attachTextTool);
+</script>
+<style>
+  .text-tools, .text-field {min-width:0}
+  .text-tools [hidden] {display:none!important}
+  .text-tools form,.text-field {display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
+  .text-tools form{gap:1rem}
+  .text-field label,legend {font-weight:650}
+  .text-field textarea,.text-field select,.text-field input:not([type="checkbox"]){font:inherit;color:inherit;background:white;border:1px solid #707c73;border-radius:.45rem;width:100%;min-width:0;padding:.65rem}
+  .text-field textarea {font-family:ui-monospace,monospace;resize:vertical}
+  .check-field label,.text-tools :global([data-pii-list] label){display:flex;align-items:baseline;gap:.65rem;overflow-wrap:anywhere;min-height:1.6rem}
+  .text-tools input[type="checkbox"] {width:1.05rem;height:1.05rem;flex:none;accent-color:#274f39}
+  .text-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+  .text-tools fieldset{min-width:0;margin:1rem 0;padding:.8rem;border:1px solid #a0a9a2}
+  .text-tools pre{font:1rem/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-block-size:32rem}
+  .text-tools pre:empty::before{content:'(Empty result)'}
+  [data-text-status]:empty {margin:0}
+</style>

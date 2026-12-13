@@ -1,0 +1,100 @@
+<section class="work-form" data-word-compare aria-label="Compare DOCX files">
+  <p class="hint">Compares body text and table rows. Text styling, headers, pictures, and comments are outside this comparison.</p>
+  <label>Original Word document<input type="file" data-first accept=".docx"/></label>
+  <label>Revised Word document<input type="file" data-second accept=".docx"/></label>
+  <button class="button" data-run type="button">Compare documents</button>
+  <p data-status role="status"></p>
+  <ol class="word-changes" data-changes></ol>
+</section>
+<script>
+  import { readOfficeZip } from '../lib/tables.mjs';
+  import { clearToolResult, reportToolResult } from '../lib/support.mjs';
+  import { toolRun } from '../lib/tool-run.mjs';
+  const root = document.querySelector<HTMLElement>('[data-word-compare]');
+  if (root) {
+    const operation = toolRun();
+    const first = root.querySelector<HTMLInputElement>('[data-first]')!, second = root.querySelector<HTMLInputElement>('[data-second]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!, changes = root.querySelector<HTMLElement>('[data-changes]')!;
+    let version = 0;
+    function reset() {
+      version++;
+      changes.replaceChildren();
+      status.textContent = '';
+      clearToolResult(root);
+    }
+    root.addEventListener('change',reset);
+    async function read(file: File) {
+      const part = 'word/document.xml';
+      const {parts} = await readOfficeZip(file,[part]);
+      if (!parts[part]) throw new Error('Choose a DOCX containing a document body.');
+      const xml = new TextDecoder().decode(parts[part]);
+      if (/<!DOCTYPE/i.test(xml)) throw new Error('Documents with custom XML entities are unsupported.');
+      const doc = new DOMParser().parseFromString(xml,'application/xml');
+      const body = doc.getElementsByTagNameNS('*','body')[0];
+      if (!body || doc.getElementsByTagName('parsererror').length) throw new Error('The DOCX contains invalid document XML.');
+      const w = body.namespaceURI;
+      function paragraph(el:Element) {
+        const chunks: string[] = [];
+        const walker = doc.createTreeWalker(el,NodeFilter.SHOW_ELEMENT);
+        while (walker.nextNode()) {
+          const n = walker.currentNode as Element;
+          if (n.namespaceURI !== w) continue;
+          if (n.localName === 't') chunks.push(n.textContent || '');
+          else if (n.localName === 'tab') chunks.push('\t');
+          else if (n.localName === 'br' || n.localName === 'cr') chunks.push('\n');
+        }
+        return chunks.join('');
+      }
+      const blocks:string[] = [];
+      function collect(container:Element) {
+        for (const el of container.children) {
+          if (el.namespaceURI !== w) continue;
+          if (el.localName === 'p') blocks.push(paragraph(el));
+          else if (el.localName === 'tbl') {
+            for (const row of Array.from(el.children).filter(e => e.localName === 'tr')) {
+              const cells = Array.from(row.children).filter(e => e.localName === 'tc').map(cell => Array.from(cell.getElementsByTagNameNS(w,'p'),paragraph).join('\n'));
+              blocks.push('Table row: ' + JSON.stringify(cells));
+            }
+          } else if (['sdt','sdtContent','ins','customXml','moveTo'].includes(el.localName)) collect(el);
+        }
+      }
+      collect(body);
+      if (blocks.length > 8000 || blocks.join('').length > 2_000_000) throw new Error('Use documents with up to 8,000 paragraphs and rows and 2 million characters.');
+      return blocks;
+    }
+    root.querySelector('[data-run]')!.addEventListener('click',async () => {
+      reset();
+      const token = version;
+      operation.start();
+      if (!first.files?.[0] || !second.files?.[0]) {
+        status.textContent = 'Choose both DOCX files.';
+        operation.error();
+        return;
+      }
+      status.textContent = 'Comparing documents…';
+      try {
+        const [left,right,{diffArrays}] = await Promise.all([read(first.files[0]),read(second.files[0]),import('diff')]);
+        if (token !== version) return;
+        const groups = diffArrays(left,right,{timeout:1200});
+        if (!groups) throw new Error('Too many differences for a single comparison. Try smaller documents.');
+        let count = 0;
+        for (const group of groups) {
+          if (!group.added && !group.removed) continue;
+          for (const line of group.value) {
+            count++; if (count > 300) continue;
+            const item = document.createElement('li'), kind = document.createElement('strong');
+            kind.textContent = group.added ? 'Added' : 'Removed';
+            item.append(kind,' ',line || '(empty paragraph)'); changes.append(item);
+          }
+        }
+        status.textContent = count ? count + ' added or removed paragraphs and rows.' + (count > 300 ? ' Showing the first 300.' : '') : 'The document text matches.';
+        reportToolResult(root);
+        operation.success();
+      } catch (e) {
+        if (token !== version) return;
+        status.textContent = e instanceof Error ? e.message : 'Could not compare these files.';
+        operation.error();
+      }
+    });
+  }
+</script>

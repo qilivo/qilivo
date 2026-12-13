@@ -1,0 +1,18 @@
+allowBuilds:
+  esbuild: true
+  onnxruntime-node: false
+  protobufjs: false
+  sharp: true
+  tesseract.js: false
+
+# Limit transitive updates to the consumers tested by this release.
+overrides:
+  'exceljs@4.4.0>unzipper': 0.12.5
+  'exceljs@4.4.0>uuid': 11.1.1
+  'vosk-browser@0.0.8>uuid': 11.1.1
+  'pptxgenjs@4.0.1>image-size': 2.0.3
+  'archiver-utils@2.1.0>glob': 14.0.6
+  'archiver-utils@3.0.4>glob': 14.0.6
+  'svgo@4.1.0>css-what': 8.1.0
+  'css-select@6.0.0>css-what': 8.1.0
+  'vite@8.4.2>esbuild': 0.28.1

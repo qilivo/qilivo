@@ -1,0 +1,10 @@
+US English speech recognition model: vosk-model-small-en-us-0.15, Alpha Cephei, Apache License 2.0.
+Source: https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+The model files are unmodified and repackaged under model/ for Vosk Browser. The reproducible download and content-hash check are in scripts/remaining-media-model.py.
+
+U²-NetP salient object detection model. Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar R. Zaiane and Martin Jagersand.
+U²-Net: Going Deeper with Nested U-Structure for Salient Object Detection, Pattern Recognition (2020).
+Upstream project and Apache-2.0 license: https://github.com/xuebinqin/U-2-Net
+ONNX distribution: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+Model files are served by Qilivo and used for local inference. Restore both models with python scripts/remaining-media-model.py.

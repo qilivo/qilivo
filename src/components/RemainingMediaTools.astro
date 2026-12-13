@@ -1,0 +1,48 @@
+---
+import {options,hints,multi,formatFor} from '../lib/remaining-media-options';
+const {rank}=Astro.props;
+const previewVideo=[81,84,100,101,112,113,137,139].includes(rank);
+const previewAudio=[95,96,97,138,142,149,175].includes(rank);
+---
+<form class="work-form newmedia" data-newmedia={rank}>
+  {hints[rank]&&<p class="hint">{hints[rank]}</p>}
+  {rank!==88&&<label>{multi.has(rank)?'Source files':'Source file'}<input data-input type="file" accept={formatFor(rank)} multiple={multi.has(rank)?'':undefined} required/></label>}
+  {rank!==88&&<p class="hint">Up to 64 MiB combined.{multi.has(rank)?' Up to 16 files.':''}</p>}
+  {multi.has(rank)&&<ol data-order hidden aria-label="File order"></ol>}
+  {(previewVideo||previewAudio)&&<div data-player hidden>
+    {previewVideo?<video data-preview controls preload="metadata" aria-label="Source video"></video>:<audio data-preview controls preload="metadata" aria-label="Source audio"></audio>}
+    {[84,95,112,113].includes(rank)&&<div class="time-actions">
+      <button type="button" class="button secondary" data-mark="start">Use current time as start</button><button type="button" class="button secondary" data-mark="end">Use current time as end</button>
+      <button type="button" class="button secondary" data-seek="start">Preview start</button><button type="button" class="button secondary" data-seek="end">Preview end</button>
+    </div>}
+  </div>}
+  {[66,72,107,129].includes(rank)&&<div data-photo hidden><canvas data-selection aria-label="Source image for selecting a rectangle"></canvas><p class="hint">Drag on the image to select a region, or use the fields below.</p>
+    {rank===129&&<label>Correction to draw<select data-paint><option value="keep">Keep foreground</option><option value="erase">Erase background</option></select></label>}
+  </div>}
+  {options[rank].map(f=><label>{f.label}{f.choices?<select name={f.key}>{f.choices.map(o=><option value={o}>{o}</option>)}</select>:
+    f.type==='textarea'?<textarea name={f.key} rows="3" maxlength="100000" spellcheck="false">{f.value}</textarea>:
+    <input type={f.type||'text'} name={f.key} value={f.value} min={f.min} max={f.max} step={f.step} required/>}</label>)}
+  <div class="time-actions"><button data-run type="submit" class="button"> {rank===82?'Read QR code':rank===88?'Generate QR code':rank===142||rank===149?'Recognize speech':'Create result'} </button>
+  <button data-cancel type="button" class="button secondary" hidden>Cancel</button></div>
+  <p role="status" aria-atomic="true" data-status></p>
+  <section data-output hidden aria-label="Local result">
+    <h2 tabindex="-1">Result</h2><p data-detail></p><div data-display></div>
+    <label data-edit-label hidden>Review and edit the result<textarea data-edit rows="7" spellcheck="false"></textarea></label>
+    <a class="button" data-save download>Download result</a>
+  </section>
+</form>
+<script>
+ import {initRemainingMedia} from '../lib/remaining-media-ui';
+ document.querySelectorAll<HTMLFormElement>('[data-newmedia]').forEach(initRemainingMedia);
+</script>
+<style>
+ .newmedia [data-output]{display:grid;gap:.7rem;min-width:0;}
+ .newmedia [data-output] a{justify-self:start;}
+ .newmedia video,.newmedia audio,.newmedia canvas,.newmedia :global([data-display] img),.newmedia :global([data-display] video),.newmedia :global([data-display] audio){max-width:100%;height:auto;}
+ .newmedia [data-selection]{touch-action:none;cursor:crosshair;max-height:22rem;object-fit:contain;}
+ .newmedia [data-order]{padding-inline-start:1.5rem;overflow-wrap:anywhere;}
+ .newmedia [data-save]{max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+ .newmedia .time-actions{display:flex;gap:.5rem;flex-wrap:wrap;}
+ .newmedia :global([data-order] button){margin:.25rem;min-height:32px;}
+ .newmedia :global([data-display] img){background:repeating-conic-gradient(#ddd 0 25%,white 0 50%) 0 0/18px 18px;}
+</style>

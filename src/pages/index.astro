@@ -1,0 +1,133 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { tools, toolUrl, needsLocalHelper } from '../data/tools';
+import { hubs } from '../data/navigation';
+const groups = ['All tools', ...new Set(tools.map(tool => tool.group))];
+---
+<Base title="Qilivo — Free Online Tools for PDFs, Images and Text" description="Free, open-source browser tools for PDFs, photos, spreadsheets, text, audio, and more. Process files locally without an account.">
+  <div class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Free Tools<br/>for <em>Everyone.</em></h1>
+        <p class="slogan">Useful tools. Your data stays yours.</p>
+        <p class="hero-note">Work with photos, PDFs, spreadsheets, and text on your own device. No account needed.</p>
+        <form role="search" class="hero-search" data-search-form hidden>
+          <label for="tool-search">Search {tools.length} tools</label>
+          <div class="search-row"><input type="search" id="tool-search" data-search aria-controls="tool-results" placeholder="e.g. resize image" autocomplete="off" spellcheck="false"/><button type="submit" class="button">Find tools</button></div>
+        </form>
+        <noscript><a class="button primary" href="#tools">Browse all tools</a></noscript>
+        <div class="quick-tools"><a href={toolUrl(tools[1])}>Remove EXIF</a><a href={toolUrl(tools[2])}>Compare JSON</a></div>
+      </div>
+      <a class="hero-feature" href={toolUrl(tools[0])}>
+        <img src="/media/photo-workbench-960.webp" srcset="/media/photo-workbench-512.webp 512w, /media/photo-workbench-960.webp 960w, /media/photo-workbench-1400.webp 1400w" sizes="(max-width: 760px) 92vw, (max-width: 1450px) 47vw, 630px" width="960" height="640" fetchpriority="high" alt="" />
+        <span class="feature-caption"><span><Icon name="camera" size={19}/> View photo metadata</span><Icon name="arrow" size={19}/></span>
+      </a>
+    </section>
+    <section class="directory" id="tools" aria-labelledby="tools-heading">
+      <div class="directory-head"><h2 id="tools-heading">The toolkit</h2><a href="#categories">Browse by category</a></div>
+        <div class="filters" role="group" aria-label="Filter tools by category" hidden>
+          {groups.map((group,i) => <button type="button" data-filter={group} aria-pressed={i === 0}>{group}</button>)}
+        </div>
+      <p role="status" id="filter-status" class="directory-count">{tools.length} tools</p>
+      <button type="button" class="button secondary reset-search" data-reset aria-describedby="filter-status" hidden>Clear search and filters</button>
+      <ul class="cards" id="tool-results">
+        {tools.map(tool => <li data-group={tool.group} data-search-alias={tool.name}>
+          <a class="tool-card" href={toolUrl(tool)} aria-labelledby={'tool-name-' + tool.rank}
+            aria-describedby={(needsLocalHelper(tool) ? 'local-' + tool.rank + ' ' : '') + 'tool-summary-' + tool.rank}>
+            <span class="card-top"><span class:list={['tool-icon',tool.tone]}><Icon name={tool.icon} size={24}/></span><span class="card-arrow"><Icon name="arrow" size={19}/></span></span>
+            <h3 id={'tool-name-' + tool.rank}>{tool.name}</h3>
+          </a>
+          <p id={'tool-summary-' + tool.rank}>{tool.description}</p>
+          {needsLocalHelper(tool) && <span id={'local-' + tool.rank} class="local-label">Local version only</span>}
+        </li>)}
+      </ul>
+      <button class="button secondary" data-show-all type="button" hidden>Show all {tools.length} tools</button>
+    </section>
+    <section class="support-callout home-support" aria-labelledby="home-support-title">
+      <div>
+        <h2 id="home-support-title">Keep these tools free for everyone</h2>
+        <p>Support helps pay for hosting, translation reviews and testing across browsers.</p>
+      </div>
+      <a class="button" href="/support/"><Icon name="heart" size={20}/> Support Qilivo</a>
+    </section>
+    <nav class="category-directory" id="categories" aria-labelledby="categories-heading">
+      <h2 id="categories-heading">Browse by category</h2>
+      <ul>{[...hubs].sort((a,b)=>a.name.localeCompare(b.name,'en')).map(hub=><li><a href={hub.url}>{hub.name}</a></li>)}</ul>
+    </nav>
+  </div>
+</Base>
+<script>
+  import {message} from '../lib/ui-language.mjs';
+  import {indexTool, searchTools} from '../lib/tool-search';
+  const filters = document.querySelector<HTMLElement>('.filters');
+  if (filters) {
+    filters.hidden = false;
+    const form = document.querySelector<HTMLFormElement>('[data-search-form]')!;
+    form.hidden = false;
+    const search = document.querySelector<HTMLInputElement>('[data-search]')!;
+    const buttons = filters.querySelectorAll<HTMLButtonElement>('button');
+    const list = document.getElementById('tool-results')!;
+    const items = Array.from(list.querySelectorAll<HTMLElement>('li'));
+    const status = document.getElementById('filter-status');
+    const showAll = document.querySelector<HTMLButtonElement>('[data-show-all]')!;
+    const reset = document.querySelector<HTMLButtonElement>('[data-reset]')!;
+    const initialLimit = 12;
+    let expanded = false;
+    let group = 'All tools';
+    const selectGroup = (name:string) => {
+      group = name;
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.filter === group));
+    };
+    const locale = document.documentElement.lang || 'en';
+    const groupLabels = new Map(Array.from(buttons, button => [button.dataset.filter,button.textContent]));
+    const index = items.map(item => indexTool(
+      item.querySelector('h3')!.textContent ?? '', item.dataset.searchAlias ?? '',
+      [item.textContent, groupLabels.get(item.dataset.group)].join(' ')
+    ));
+    const apply = () => {
+      const query = search.value.trim();
+      const matches = (query ? searchTools(index, query).map(i => items[i]) : items)
+        .filter(item => group === 'All tools' || item.dataset.group === group);
+      const count = matches.length;
+      const limit = !expanded && !query && group === 'All tools' ? initialLimit : Infinity;
+      const visible = new Set(matches.slice(0, limit));
+      for (const item of items) item.hidden = !visible.has(item);
+      // DOM order must agree with keyboard focus and the visible ranking.
+      // Restore the original directory order when clearing the search.
+      let next = list.firstElementChild;
+      for (const item of query ? visible : items) {
+        if (item !== next) list.insertBefore(item, next);
+        next = item.nextElementSibling;
+      }
+      showAll.hidden = count <= limit;
+      reset.hidden = !search.value && group === 'All tools';
+      if (status) {
+        if (count > limit) status.textContent = message('Showing {0} of {1} tools', limit, count);
+        else if (!count) status.textContent = message('No matching tools. Try another word or category.');
+        else status.textContent = locale === 'en'
+          ? count + (count === 1 ? ' tool' : ' tools')
+          : message('Tools found: {0}', count);
+      }
+    };
+    showAll.addEventListener('click',() => {
+      expanded = true; apply();
+      items[initialLimit]?.querySelector('a')?.focus();
+    });
+    search.addEventListener('input',() => {selectGroup('All tools'); expanded=false; apply();});
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      selectGroup('All tools'); apply();
+      const firstResult = document.querySelector<HTMLAnchorElement>('#tool-results li:not([hidden]) > a');
+      (firstResult ?? reset).focus();
+    });
+    reset.addEventListener('click', () => {
+      search.value=''; expanded=false; selectGroup('All tools'); apply(); search.focus();
+    });
+    for (const button of buttons) button.addEventListener('click',() => {
+      selectGroup(button.dataset.filter!);
+      apply();
+    });
+    apply();
+  }
+</script>
